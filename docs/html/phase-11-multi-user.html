@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 11 — Multi-User &amp; Auth | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item active">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 11 · Senior · ~3 hours</div>
+    <h1 class="hero-title">Multi-User &amp; Auth: Isolating Users, Granting Access, Securing Deployments</h1>
+    <p class="hero-subtitle">Understand how DeepTutor switches from single-user to multi-user mode, how workspace isolation and access control work, and what a real multi-user deployment requires.</p>
+  </div>
+
+  <!-- 1. The Core Switch: AUTH_ENABLED -->
+  <section id="auth-enabled">
+    <h2>1. The Core Switch: AUTH_ENABLED</h2>
+    <p>DeepTutor ships in single-user mode by default. The entire authentication and isolation system is gated behind one environment variable:</p>
+
+    <div class="code-block"><pre>AUTH_ENABLED=false   ← default
+AUTH_ENABLED=true    ← multi-user mode</pre></div>
+
+    <p>What changes when you flip the flag:</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Behaviour</th><th>AUTH_ENABLED=false</th><th>AUTH_ENABLED=true</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Login required</td><td>No</td><td>Yes (JWT)</td></tr>
+          <tr><td>CORS</td><td>Open (any origin)</td><td>Must set CORS_ORIGIN</td></tr>
+          <tr><td>Workspace</td><td><code>data/user/</code> (shared)</td><td><code>data/users/{user_id}/</code></td></tr>
+          <tr><td>Access control</td><td>None</td><td>grants.py rules apply</td></tr>
+          <tr><td>Identity</td><td>Anonymous</td><td>JWT-derived user_id</td></tr>
+          <tr><td>Audit logging</td><td>Off</td><td>On</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>This means the default setup is intentionally permissive — good for a laptop install, bad for production with multiple real users.</p>
+  </section>
+
+  <!-- 2. CORS Rules -->
+  <section id="cors-rules">
+    <h2>2. CORS Rules (v1.3.10 Fix)</h2>
+    <p>This was a breaking change in v1.3.10. Understanding it prevents hours of debugging.</p>
+
+    <h3>AUTH_ENABLED=false</h3>
+    <p>No CORS configuration is needed or applied. The backend accepts requests from any HTTP or HTTPS browser origin. This is intentional for single-user local setups.</p>
+
+    <h3>AUTH_ENABLED=true</h3>
+    <p>CORS is <strong>strict</strong>. You must explicitly declare which frontend origins are allowed. The backend reads from either variable:</p>
+
+    <div class="code-block"><pre># Single origin
+CORS_ORIGIN=https://app.example.com
+
+# Multiple origins — comma-separated
+CORS_ORIGINS=https://app.example.com,https://staging.example.com
+
+# Multiple origins — newline-separated (also works)
+CORS_ORIGINS="https://app.example.com
+https://staging.example.com"</pre></div>
+
+    <p>What happens if you forget:</p>
+
+    <div class="code-block"><pre>Browser → POST /api/v1/chat
+         ← 200 OK (server responds)
+Browser blocks response (CORS header missing)
+Console: "Access to fetch has been blocked by CORS policy"</pre></div>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Warning</div>
+      The server returns 200 but the browser silently drops the response. This looks like a backend crash from the frontend's perspective. <strong>Always set CORS_ORIGIN when AUTH_ENABLED=true.</strong>
+    </div>
+  </section>
+
+  <!-- 3. Per-User Workspace Isolation -->
+  <section id="workspace-isolation">
+    <h2>3. Per-User Workspace Isolation</h2>
+    <p>Every user gets a completely separate directory tree. No user can read another user's files through normal DeepTutor operations.</p>
+
+    <h3>Directory Layout</h3>
+
+    <div class="code-block"><pre>data/
+  user/                          ← default fallback (AUTH_ENABLED=false)
+    knowledge_bases/
+    co-writer/
+      documents/
+    notebooks/
+    skills/
+    memory/
+      SUMMARY.md
+      PROFILE.md
+
+  users/
+    alice_abc123/                ← AUTH_ENABLED=true, user alice
+      knowledge_bases/
+      co-writer/
+        documents/
+      notebooks/
+      skills/
+      memory/
+        SUMMARY.md
+        PROFILE.md
+
+    bob_def456/                  ← AUTH_ENABLED=true, user bob
+      knowledge_bases/
+      co-writer/
+        documents/
+      notebooks/
+      skills/
+      memory/
+        SUMMARY.md
+        PROFILE.md</pre></div>
+
+    <h3>Path Resolution</h3>
+    <p><code>deeptutor/services/path_service.py</code> is the single source of truth for resolving any workspace path.</p>
+
+    <div class="code-block"><pre># Simplified illustration — actual file: deeptutor/services/path_service.py
+class PathService:
+    def workspace_root(self, user_id: str | None) -> Path:
+        if user_id and AUTH_ENABLED:
+            return DATA_DIR / "users" / user_id
+        return DATA_DIR / "user"        # single-user fallback
+
+    def knowledge_base_dir(self, kb_name: str, user_id: str | None) -> Path:
+        return self.workspace_root(user_id) / "knowledge_bases" / kb_name</pre></div>
+
+    <p>Every service that touches the filesystem goes through <code>PathService</code>. You never hardcode <code>data/user/</code> in a service.</p>
+
+    <h3>The multi-user context</h3>
+    <p><code>deeptutor/multi_user/context.py</code> holds the active user identity for the current request. It is set during JWT validation and read by <code>PathService</code> and the access control layer.</p>
+
+    <div class="flowchart">
+      <div class="flow-node">Incoming request</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">JWT middleware<br>extracts user_id from token</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">multi_user/context.py → sets current user</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">PathService.workspace_root()<br>reads current user</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Correct user directory</div>
+    </div>
+  </section>
+
+  <!-- 4. Access Control: The Grants System -->
+  <section id="grants-system">
+    <h2>4. Access Control: The Grants System</h2>
+    <p>Users in multi-user mode do not automatically have access to all resources. An admin grants access explicitly.</p>
+
+    <h3>What Can Be Granted</h3>
+    <p><code>deeptutor/multi_user/grants.py</code></p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Resource Type</th><th>Controlled By</th><th>Resolver</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Knowledge bases</td><td>grants.py</td><td>knowledge_access.py</td></tr>
+          <tr><td>LLM / embedding models</td><td>grants.py</td><td>model_access.py</td></tr>
+          <tr><td>Skills</td><td>grants.py</td><td>skill_access.py</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>How It Works</h3>
+
+    <div class="flowchart">
+      <div class="flow-node">Admin action: grant user alice access to KB "physics-2024"</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">grants.py writes grant record</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">User alice sends a chat message referencing "physics-2024"</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">knowledge_access.py checks: does alice have a grant for this KB?<br>YES → resolve real path, search proceeds<br>NO → access denied, error returned</div>
+    </div>
+
+    <h3>The Three Resolver Files</h3>
+    <p><strong><code>deeptutor/multi_user/knowledge_access.py</code></strong><br>
+    Resolves which KBs the requesting user can see and search. Called before any RAG operation in multi-user mode.</p>
+
+    <p><strong><code>deeptutor/multi_user/model_access.py</code></strong><br>
+    Resolves which LLM and embedding models the user is allowed to use. Prevents a restricted user from switching to an expensive model.</p>
+
+    <p><strong><code>deeptutor/multi_user/skill_access.py</code></strong><br>
+    Resolves which skills the user can activate. An admin can restrict certain capabilities (e.g., web search, code execution) to specific users.</p>
+
+    <h3>Who Configures Grants</h3>
+    <p>Only a user with admin role can modify grants. There is no self-service grant elevation — a non-admin calling a grant endpoint gets a 403.</p>
+  </section>
+
+  <!-- 5. Identity and JWT -->
+  <section id="identity-jwt">
+    <h2>5. Identity and JWT</h2>
+    <p><code>deeptutor/multi_user/identity.py</code></p>
+    <p>JWT tokens are validated on every authenticated request. The identity module extracts the user_id and attaches it to the request context.</p>
+
+    <div class="code-block"><pre># Simplified illustration — actual file: deeptutor/multi_user/identity.py
+async def extract_identity(token: str) -> UserIdentity:
+    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+    return UserIdentity(
+        user_id=payload["sub"],
+        email=payload.get("email"),
+        is_admin=payload.get("is_admin", False),
+    )</pre></div>
+
+    <p>The token is expected in the <code>Authorization: Bearer &lt;token&gt;</code> header.</p>
+
+    <h3>User and Role Dataclasses</h3>
+    <p><code>deeptutor/multi_user/models.py</code></p>
+
+    <div class="code-block"><pre>@dataclass
+class UserIdentity:
+    user_id: str
+    email: str | None
+    is_admin: bool
+
+@dataclass
+class Grant:
+    user_id: str
+    resource_type: str   # "kb" | "model" | "skill"
+    resource_id: str
+    granted_by: str
+    granted_at: datetime</pre></div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Note</div>
+      <p>There is no "role" concept stored in PocketBase — which matters for the warning in section 9.</p>
+    </div>
+  </section>
+
+  <!-- 6. Audit Logging -->
+  <section id="audit-logging">
+    <h2>6. Audit Logging</h2>
+    <p><code>deeptutor/multi_user/audit.py</code></p>
+    <p>Every admin action that modifies grants is logged. This gives you a tamper-evident record of who granted what to whom and when.</p>
+
+    <div class="flowchart">
+      <div class="flow-node">Admin grants alice access to KB "physics-2024"</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">audit.py writes:<br>{<br>  "action": "grant_kb_access",<br>  "target_user": "alice_abc123",<br>  "resource": "physics-2024",<br>  "performed_by": "admin_xyz",<br>  "timestamp": "2026-05-20T09:14:22Z"<br>}</div>
+    </div>
+
+    <p>Audit records are append-only. The audit log path is inside the admin workspace, not inside the target user's workspace.</p>
+
+    <div class="info-box when">
+      <div class="info-box-title">When Active</div>
+      <p>Audit logging is only active when <code>AUTH_ENABLED=true</code>. In single-user mode the function is a no-op.</p>
+    </div>
+  </section>
+
+  <!-- 7. DISABLE_SSL_VERIFY -->
+  <section id="disable-ssl-verify">
+    <h2>7. DISABLE_SSL_VERIFY</h2>
+    <p>This flag disables TLS certificate verification for all outbound HTTP calls from DeepTutor to external LLM endpoints. It exists to support self-signed certificates in internal dev/test environments.</p>
+
+    <div class="code-block"><pre>DISABLE_SSL_VERIFY=true   # dev/test only</pre></div>
+
+    <h3>Which Clients It Affects</h3>
+    <p>When enabled, every SDK client that makes outbound requests shares a single <code>httpx.AsyncClient(verify=False)</code>:</p>
+    <ul>
+      <li>OpenAI SDK client</li>
+      <li>Azure OpenAI client</li>
+      <li>Executor service client</li>
+      <li>TutorBot client</li>
+      <li>Embedding SDK client</li>
+    </ul>
+    <p>All five receive the same patched client. You do not need to configure each one individually.</p>
+
+    <h3>When It Is Blocked</h3>
+
+    <div class="code-block"><pre>ENVIRONMENT=production → DISABLE_SSL_VERIFY=true is silently ignored
+                         (or raises a startup error, depending on version)
+
+ENVIRONMENT=development → DISABLE_SSL_VERIFY=true is respected
+ENVIRONMENT=dev         → respected
+ENVIRONMENT=test        → respected</pre></div>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Warning</div>
+      <p>Never deploy to production with <code>DISABLE_SSL_VERIFY=true</code>. Even if you set it, the production guard blocks it. This is by design — exposing a live system to MITM attacks because a developer left a flag set is a common class of security regression.</p>
+    </div>
+  </section>
+
+  <!-- 8. ENVIRONMENT Variable -->
+  <section id="environment-variable">
+    <h2>8. ENVIRONMENT Variable</h2>
+
+    <div class="code-block"><pre>ENVIRONMENT=development   ← default
+ENVIRONMENT=production</pre></div>
+
+    <p>What changes:</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Behaviour</th><th>development</th><th>production</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>DISABLE_SSL_VERIFY respected</td><td>Yes</td><td>No (blocked)</td></tr>
+          <tr><td>Error responses</td><td>Full stack trace</td><td>Sanitized message</td></tr>
+          <tr><td>Debug endpoints</td><td>May be active</td><td>Disabled</td></tr>
+          <tr><td>Startup strictness</td><td>Lenient</td><td>Strict (missing config = hard error)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Production Strictness</div>
+      <p>In production mode, a missing required config (such as <code>CORS_ORIGINS</code> when <code>AUTH_ENABLED=true</code>) causes a hard startup failure rather than a runtime error. This surfaces misconfiguration at deploy time, not at the first user request.</p>
+    </div>
+  </section>
+
+  <!-- 9. PocketBase Warning -->
+  <section id="pocketbase-warning">
+    <h2>9. PocketBase Warning: Not Multi-User Safe</h2>
+    <p>PocketBase is used in DeepTutor for certain data storage needs. However, there is a critical limitation:</p>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Critical Limitation</div>
+      <p><strong>PocketBase does not have a <code>role</code> field in its user model.</strong></p>
+    </div>
+
+    <p>This means:</p>
+    <ul>
+      <li>You cannot store admin vs. non-admin status in PocketBase user records</li>
+      <li>You cannot use PocketBase's built-in access rules to enforce DeepTutor's grant system</li>
+      <li>If you route multi-user logic through PocketBase, you lose role enforcement silently</li>
+    </ul>
+
+    <p>The grant and role system lives entirely in <code>deeptutor/multi_user/</code>. PocketBase is used only for data that does not require role-aware access control. If you integrate a new feature that needs per-user access control, implement it through <code>grants.py</code> — not through PocketBase record rules.</p>
+  </section>
+
+  <!-- 10. Deployment Checklist -->
+  <section id="deployment-checklist">
+    <h2>10. Deployment Checklist</h2>
+    <p>For a real multi-user deployment, set every item in this list before going live.</p>
+
+    <div class="code-block"><pre>Required env vars for multi-user production:
+┌─────────────────────────────────────────────────────────────────┐
+│  AUTH_ENABLED=true                                              │
+│  ENVIRONMENT=production                                         │
+│  CORS_ORIGIN=https://your-frontend-domain.com                   │
+│    (or CORS_ORIGINS for multiple origins)                       │
+│  JWT_SECRET=&lt;long random string, never commit to git&gt;           │
+│                                                                 │
+│  Verify these are NOT set (or set to false):                    │
+│  DISABLE_SSL_VERIFY=false  (or leave unset)                     │
+└─────────────────────────────────────────────────────────────────┘</pre></div>
+
+    <p>Step-by-step verification:</p>
+    <ol>
+      <li>Start the backend with the above env vars</li>
+      <li>Open the browser console and attempt login — confirm no CORS errors</li>
+      <li>Log in as a regular user — confirm you cannot access another user's KBs</li>
+      <li>Log in as admin — grant the regular user access to one KB</li>
+      <li>Log back in as the regular user — confirm that KB is now accessible</li>
+      <li>Check the audit log for the grant record</li>
+      <li>Attempt to set <code>DISABLE_SSL_VERIFY=true</code> in the env — confirm the production guard blocks it</li>
+      <li>Attempt to hit a grant endpoint as a non-admin — confirm 403</li>
+    </ol>
+  </section>
+
+  <!-- 11. Exercises -->
+  <section id="exercises">
+    <h2>11. Exercises</h2>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Exercise 1: Enable AUTH_ENABLED=true</div>
+      <ol>
+        <li>Stop the backend.</li>
+        <li>Set <code>AUTH_ENABLED=true</code> in your <code>.env</code>.</li>
+        <li>Start the backend.</li>
+        <li>Open the browser and send a chat message — confirm you get an auth error.</li>
+      </ol>
+    </div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Exercise 2: Add a Second User</div>
+      <ol>
+        <li>Use the admin endpoint to create a second user account (refer to <code>deeptutor/multi_user/router.py</code> for the route).</li>
+        <li>Confirm that <code>data/users/{new_user_id}/</code> is created on first login.</li>
+        <li>Log in as the new user and verify the workspace directory is separate from the first user's.</li>
+      </ol>
+    </div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Exercise 3: Grant KB Access</div>
+      <ol>
+        <li>As admin, create a KB in your own workspace.</li>
+        <li>Confirm the new user cannot see or search that KB.</li>
+        <li>Use the grants endpoint to grant the new user access to that KB.</li>
+        <li>Log in as the new user and confirm the KB is now accessible.</li>
+        <li>Open the audit log and find the grant record.</li>
+      </ol>
+    </div>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Exercise 4: Reproduce and Fix the CORS Error</div>
+      <ol>
+        <li>Set <code>AUTH_ENABLED=true</code> but do NOT set <code>CORS_ORIGIN</code>.</li>
+        <li>Open the browser, open DevTools &rarr; Network tab, and attempt a login.</li>
+        <li>Observe the CORS error in the console.</li>
+        <li>Set <code>CORS_ORIGIN=http://localhost:3000</code> (or wherever your frontend runs).</li>
+        <li>Restart the backend and confirm the CORS error is gone.</li>
+      </ol>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Exercise 5: Verify the Production SSL Guard</div>
+      <ol>
+        <li>Set <code>ENVIRONMENT=production</code> and <code>DISABLE_SSL_VERIFY=true</code>.</li>
+        <li>Start the backend (or watch startup logs).</li>
+        <li>Confirm the flag is blocked and SSL verification is still active.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- What's Next -->
+  <section id="whats-next">
+    <h2>What's Next</h2>
+    <p><strong>Phase 12</strong> — Background Jobs &amp; Task Queue: how long-running operations (KB indexing, batch exports, scheduled reports) are handled without blocking the request loop.</p>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-10-websocket.html" class="nav-btn nav-btn-prev">&larr; Phase 10: WebSocket &amp; Sessions</a>
+    <a href="phase-12-tutorbot.html" class="nav-btn nav-btn-next">Phase 12: TutorBot &amp; Channels &rarr;</a>
+  </div>
+
+  <footer>
+    Phase 11 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

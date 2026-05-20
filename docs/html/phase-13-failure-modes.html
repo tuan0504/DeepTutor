@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 13 — Failure Modes &amp; Debugging | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item active">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 13 · Senior · ~4 hours</div>
+    <h1 class="hero-title">Failure Modes &amp; Debugging: When Things Break</h1>
+    <p class="hero-subtitle">Know every common failure mode in DeepTutor v1.3.10, understand root causes, and use the right debugging tool to diagnose and fix each one quickly.</p>
+  </div>
+
+  <!-- 1. The Debugging Mindset -->
+  <section id="debugging-mindset">
+    <h2>1. The Debugging Mindset</h2>
+    <p>Most DeepTutor bugs are not random — they fall into a small set of repeating patterns:</p>
+    <ul>
+      <li><strong>Config/env mismatch:</strong> the system runs but with the wrong settings</li>
+      <li><strong>Dependency skew:</strong> index built with model A, query uses model B</li>
+      <li><strong>Missing extras:</strong> a Python optional dependency was not installed</li>
+      <li><strong>Silent failures:</strong> background tasks die but the UI shows nothing</li>
+      <li><strong>Protocol edge cases:</strong> CORS, SSL, WebSocket replay, encoding</li>
+    </ul>
+    <p>This phase walks through each known failure mode, then gives you the debugging tools and hands-on exercises to reproduce and fix them.</p>
+  </section>
+
+  <!-- 2. Known Failure Modes -->
+  <section id="known-failure-modes">
+    <h2>2. Known Failure Modes</h2>
+
+    <!-- 2.1 -->
+    <h3 id="rag-wrong-answers">2.1 RAG Returns Wrong Answers / Hallucinations</h3>
+    <p><strong>Symptom:</strong> The assistant confidently answers questions that are not in your documents, or gives answers that contradict your documents.</p>
+
+    <p><strong>Root causes:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Cause</th><th>What happens</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Embedding model mismatch</td><td>Index was built with model A. Query runs with model B. The embedding spaces differ, so cosine similarity finds wrong chunks.</td></tr>
+        <tr><td>No ready version for current model</td><td>No index version matches the current <code>EMBEDDING_MODEL</code>. <code>rag_tool</code> returns <code>needs_reindex</code> instead of real results.</td></tr>
+        <tr><td>Chunk size too large</td><td>Chunks contain multiple unrelated topics. Top-K retrieval returns low-quality passages that dilute the prompt.</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Diagnosis:</strong></p>
+    <div class="code-block"><pre># Check the meta.json for every KB version
+cat data/knowledge_bases/&lt;kb-name&gt;/version-*/meta.json</pre></div>
+
+    <p>A healthy <code>meta.json</code> looks like:</p>
+    <div class="code-block"><pre>{
+  "embedding_model": "text-embedding-3-small",
+  "embedding_dim": 1536,
+  "status": "ready",
+  "created_at": "2025-11-01T09:00:00Z"
+}</pre></div>
+
+    <p>If <code>status</code> is <code>"indexing"</code> or <code>"failed"</code>, or if <code>embedding_model</code> does not match your current <code>EMBEDDING_MODEL</code> env var, the index is stale.</p>
+
+    <p><strong>Fix:</strong></p>
+    <ol>
+      <li>Confirm the mismatch:
+        <div class="code-block"><pre>grep EMBEDDING_MODEL .env
+# compare with meta.json embedding_model field</pre></div>
+      </li>
+      <li>Delete the stale version directory and trigger a reindex via the KB API:
+        <div class="code-block"><pre>curl -X POST http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/reindex</pre></div>
+      </li>
+      <li>Watch the task log (see section 4) until <code>status</code> becomes <code>"ready"</code>.</li>
+    </ol>
+
+    <p><strong>Key file:</strong> <code>deeptutor/services/rag/embedding_signature.py</code> — produces the signature string that names each version.</p>
+
+    <!-- 2.2 -->
+    <h3 id="cors-errors">2.2 CORS Errors in the Browser</h3>
+    <p><strong>Symptom:</strong> The backend returns HTTP 200. The browser console shows:</p>
+    <div class="code-block"><pre>Access to fetch at 'http://localhost:8000/...' from origin 'https://your-domain.com'
+has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present.</pre></div>
+
+    <p><strong>Root cause:</strong> <code>AUTH_ENABLED=true</code> activates stricter middleware. When <code>CORS_ORIGIN</code> is not set, the server uses a restrictive default that blocks cross-origin requests. The server processes the request successfully — the block happens in the browser after it reads the response headers.</p>
+
+    <p><strong>Diagnosis:</strong></p>
+    <p>Open the browser DevTools &rarr; Network tab. Find the failing request. Click it. Under <strong>Response Headers</strong>, check for <code>Access-Control-Allow-Origin</code>. If missing or wrong, the env var is the problem.</p>
+    <p>You can also confirm with curl:</p>
+    <div class="code-block"><pre>curl -I -H "Origin: https://your-domain.com" http://localhost:8000/api/v1/health
+# Look for: Access-Control-Allow-Origin in the output</pre></div>
+
+    <p><strong>Fix:</strong></p>
+    <div class="code-block"><pre># In .env:
+CORS_ORIGIN=https://your-domain.com</pre></div>
+
+    <p>Restart the server. If you need to allow multiple origins, check whether the config accepts a comma-separated list — see <code>deeptutor/api/middleware/cors.py</code>.</p>
+
+    <div class="info-box">
+      <strong>Important:</strong> do not set <code>CORS_ORIGIN=*</code> in production when <code>AUTH_ENABLED=true</code>. The session cookie will not be sent with wildcard origins in modern browsers.
+    </div>
+
+    <!-- 2.3 -->
+    <h3 id="websocket-disconnects">2.3 WebSocket Disconnects / Partial Responses</h3>
+    <p><strong>Symptom:</strong> The assistant's response stops mid-sentence. No error message. The spinner may keep spinning.</p>
+
+    <p><strong>Root cause:</strong> A network drop between the browser and the server interrupts the streaming WebSocket connection. The backend continues generating but the client has disconnected and missed events.</p>
+
+    <p><strong>How DeepTutor handles this:</strong></p>
+    <p>Every <code>StreamEvent</code> has a monotonically increasing <code>seq</code> counter. The <code>StreamBus</code> keeps event history for the current turn in memory. When the browser reconnects, it sends <code>subscribe_turn</code> with the last <code>seq</code> it received:</p>
+    <div class="code-block"><pre>{ "type": "subscribe_turn", "turn_id": "abc123", "last_seq": 47 }</pre></div>
+    <p>The <code>StreamBus</code> replays all events from <code>seq=48</code> onward. The browser receives the full response.</p>
+
+    <p><strong>Diagnosis:</strong> Open DevTools &rarr; Network &rarr; WS tab. Click the WebSocket connection. The Messages panel shows every raw frame. Look for:</p>
+    <ul>
+      <li>A clean close frame (code 1000 = normal, code 1001 = server going away)</li>
+      <li>An abnormal close (code 1006 = no close frame received — network drop)</li>
+      <li>The <code>subscribe_turn</code> replay frame on reconnect</li>
+    </ul>
+
+    <p><strong>Fix for persistent disconnects:</strong></p>
+    <ul>
+      <li>Check server-side keep-alive settings in <code>deeptutor/api/ws/handler.py</code></li>
+      <li>If running behind a reverse proxy (nginx), increase <code>proxy_read_timeout</code> and enable <code>proxy_buffering off</code></li>
+      <li>For flaky networks, reduce <code>STREAM_HISTORY_MAX_EVENTS</code> to lower memory overhead while still allowing replay</li>
+    </ul>
+
+    <!-- 2.4 -->
+    <h3 id="embedding-dimension">2.4 Embedding Dimension Errors</h3>
+    <p><strong>Symptom:</strong> Server logs show something like:</p>
+    <div class="code-block"><pre>ValueError: embedding dimension mismatch: index expects 1536, got 768</pre></div>
+    <p>Or the index fails silently and <code>meta.json</code> shows <code>"status": "failed"</code>.</p>
+
+    <p><strong>Root causes:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Cause</th><th>Detail</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>EMBEDDING_HOST</code> set to base URL</td><td>e.g. <code>http://localhost:11434</code> instead of <code>http://localhost:11434/api/embeddings</code>. The client hits the wrong endpoint and gets back a response the parser cannot decode as a proper embedding vector.</td></tr>
+        <tr><td>Hardcoded dimension mismatch</td><td>A custom adapter hardcodes <code>dim=1536</code> but the actual provider returns 768-dimensional vectors.</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Diagnosis:</strong></p>
+    <div class="code-block"><pre># Test your embedding endpoint directly
+curl -X POST http://localhost:11434/api/embeddings \
+  -H "Content-Type: application/json" \
+  -d '{"model":"nomic-embed-text","prompt":"test"}'
+# Count the elements in the returned embedding array</pre></div>
+
+    <p>Check the dimension auto-discovery path in <code>deeptutor/services/rag/embedding_signature.py</code>. If <code>EMBEDDING_DIM</code> is not set in <code>.env</code>, DeepTutor probes the endpoint on startup to detect the dimension automatically. If the probe fails (wrong URL), it falls back to a default that may be wrong.</p>
+
+    <p><strong>Fix:</strong></p>
+    <div class="code-block"><pre># In .env — use the full endpoint path, not just the host
+EMBEDDING_HOST=http://localhost:11434/api/embeddings
+
+# Optionally pin the dimension explicitly to skip auto-discovery
+EMBEDDING_DIM=768</pre></div>
+
+    <!-- 2.5 -->
+    <h3 id="module-not-found">2.5 ModuleNotFoundError at Startup</h3>
+    <p><strong>Symptom:</strong> Server fails to start with:</p>
+    <div class="code-block"><pre>ModuleNotFoundError: No module named 'loguru'
+# or
+ModuleNotFoundError: No module named 'json_repair'
+# or
+ModuleNotFoundError: No module named 'nio'   (Matrix)</pre></div>
+
+    <p><strong>Root cause:</strong> DeepTutor uses optional dependency groups in <code>pyproject.toml</code>. The base install (<code>pip install deeptutor</code>) omits server-only, TutorBot, and Matrix dependencies.</p>
+
+    <p><strong>Dependency group map:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Missing module</th><th>Required extras group</th><th>Install command</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>loguru</code>, <code>json_repair</code>, <code>uvicorn</code></td><td><code>server</code></td><td><code>pip install ".[server]"</code></td></tr>
+        <tr><td>TutorBot channel modules</td><td><code>tutorbot</code></td><td><code>pip install ".[tutorbot]"</code></td></tr>
+        <tr><td><code>nio</code> (Matrix)</td><td><code>matrix-e2e</code></td><td><code>pip install ".[matrix-e2e]"</code></td></tr>
+        <tr><td><code>libolm</code> (Matrix E2EE)</td><td>system package</td><td><code>apt install libolm-dev</code> or brew equivalent</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Fix:</strong></p>
+    <div class="code-block"><pre># Install all extras at once for a full server deployment
+pip install ".[server,tutorbot,matrix-e2e]"
+
+# Or install only what you need
+pip install ".[server]"</pre></div>
+
+    <p>If <code>libolm</code> is missing specifically, it is a native library — pip cannot install it:</p>
+    <div class="code-block"><pre># macOS
+brew install libolm
+
+# Debian/Ubuntu
+sudo apt install libolm-dev</pre></div>
+    <p>After installing <code>libolm</code>, reinstall the Python bindings: <code>pip install ".[matrix-e2e]"</code>.</p>
+
+    <!-- 2.6 -->
+    <h3 id="ssl-errors">2.6 LLM Provider SSL Errors</h3>
+    <p><strong>Symptom:</strong></p>
+    <div class="code-block"><pre>httpx.ConnectError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate</pre></div>
+
+    <p><strong>Root cause:</strong> A local or air-gapped LLM endpoint (e.g. Ollama on an internal server, a corporate LLM proxy) uses a self-signed TLS certificate. Python's <code>httpx</code> / <code>requests</code> reject it by default.</p>
+
+    <p><strong>Fix:</strong></p>
+    <div class="code-block"><pre># In .env
+DISABLE_SSL_VERIFY=true</pre></div>
+
+    <div class="info-box">
+      <strong>Hard constraint:</strong> This env var is blocked when <code>ENVIRONMENT=production</code>. The code in <code>deeptutor/core/http_client.py</code> checks:
+      <div class="code-block"><pre>if settings.disable_ssl_verify and settings.environment == "production":
+    raise ConfigError("DISABLE_SSL_VERIFY is not allowed in production")</pre></div>
+      This is intentional. If you need to run against an internal endpoint in production, install the CA certificate on the host instead.
+    </div>
+
+    <div class="code-block"><pre># Add your internal CA to the system trust store
+# Linux
+sudo cp my-internal-ca.crt /usr/local/share/ca-certificates/
+sudo update-ca-certificates
+
+# Then point httpx at the system store (default behavior)</pre></div>
+
+    <!-- 2.7 -->
+    <h3 id="kb-upload-silent">2.7 KB Upload Silently Does Nothing</h3>
+    <p><strong>Symptom:</strong> You upload documents to a KB. The UI shows "Upload complete." But when you ask questions, the KB has no content. No error is visible.</p>
+
+    <p><strong>Root cause:</strong> The document ingestion runs as a background task. Before v1.3.0, if the task failed (e.g., a corrupt PDF, a disk quota error, an embedding API timeout), the failure was swallowed. The UI only tracked upload completion, not ingestion completion.</p>
+
+    <p><strong>Fix (v1.3.0+):</strong> Task logs now stream failure details including the full stack trace. Check them:</p>
+    <div class="code-block"><pre># Via curl — list tasks for a KB
+curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks
+
+# Stream the log for a specific task
+curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</pre></div>
+
+    <p>Or watch in the Web UI: KB detail page &rarr; Tasks tab &rarr; click a task row to expand its log.</p>
+
+    <p><strong>Common causes of silent ingestion failure:</strong></p>
+    <ul>
+      <li>Corrupt or password-protected PDF</li>
+      <li>Embedding API rate limit hit mid-batch</li>
+      <li>Disk quota exceeded while writing the vector index</li>
+      <li>Timeout contacting <code>EMBEDDING_HOST</code></li>
+    </ul>
+    <p>Each of these will now appear in the task log with the Python traceback.</p>
+
+    <!-- 2.8 -->
+    <h3 id="citation-links-broken">2.8 Code Block Citation Links Broken</h3>
+    <p><strong>Symptom:</strong> The assistant's response contains code like <code>values[0]</code>. In the rendered output, <code>[0]</code> becomes a citation link, breaking the code.</p>
+
+    <p><strong>Example (broken):</strong></p>
+    <div class="code-block"><pre>values[0]   →   values&lt;a href="#citation-0"&gt;[0]&lt;/a&gt;</pre></div>
+
+    <p><strong>Root cause:</strong> The markdown post-processor runs a citation linkifier regex over the entire response, including inside fenced code blocks. Array index syntax (<code>[0]</code>, <code>[1]</code>) matches the citation pattern <code>\[(\d+)\]</code>.</p>
+
+    <p><strong>Fix (v1.3.10):</strong> Code blocks are now masked before citation rewriting. The pipeline in <code>deeptutor/formatting/citation_linkifier.py</code>:</p>
+    <ol>
+      <li>Find all fenced code blocks (<code>```</code> &hellip; <code>```</code>) and inline code spans (<code>`</code> &hellip; <code>`</code>)</li>
+      <li>Replace their content with a placeholder token</li>
+      <li>Run the citation regex on the masked string</li>
+      <li>Restore the original code content</li>
+    </ol>
+
+    <div class="info-box">
+      <strong>If you see this bug on an older version:</strong> upgrade to v1.3.10, or apply the masking patch to <code>deeptutor/formatting/citation_linkifier.py</code> manually.
+    </div>
+
+    <!-- 2.9 -->
+    <h3 id="windows-unicode">2.9 Windows UnicodeDecodeError on Startup</h3>
+    <p><strong>Symptom (Windows only):</strong></p>
+    <div class="code-block"><pre>UnicodeDecodeError: 'gbk' codec can't decode byte 0xef in position 0: illegal multibyte sequence</pre></div>
+    <p>This appears when running <code>python scripts/start_web.py</code> on a Windows machine with a GBK or CP936 system locale.</p>
+
+    <p><strong>Root cause:</strong> <code>scripts/start_web.py</code> spawns a subprocess and reads its stdout. Before v1.3.0, the read used the system default encoding (GBK on Chinese Windows locales). The subprocess outputs UTF-8 (including the DeepTutor ASCII banner), which is invalid GBK.</p>
+
+    <p><strong>Fix (v1.3.0+):</strong> <code>scripts/start_web.py</code> now opens the subprocess pipe with explicit UTF-8 encoding and error replacement:</p>
+    <div class="code-block"><pre>proc = subprocess.Popen(
+    cmd,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    encoding="utf-8",
+    errors="replace",   # replace undecodable bytes instead of crashing
+)</pre></div>
+
+    <div class="info-box">
+      <strong>If you are on an older version:</strong> set the environment variable <code>PYTHONIOENCODING=utf-8</code> before running the script, or apply the fix above manually.
+    </div>
+
+    <!-- 2.10 -->
+    <h3 id="book-engine-stalls">2.10 Book Engine Compilation Stalls</h3>
+    <p><strong>Symptom:</strong> A Book generation job starts but never completes. No error appears. The progress indicator stops updating.</p>
+
+    <p><strong>Root causes:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Cause</th><th>Detail</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>KB unhealthy (<code>needs_reindex</code>)</td><td>The Book Engine tries to run RAG during compilation. If the KB has no ready index version, the RAG call returns <code>needs_reindex</code>. The engine waits on a resource that will never become ready.</td></tr>
+        <tr><td>LLM timeout on a specific block type</td><td>A <code>code</code>, <code>diagram</code>, or <code>deep_solve</code> block type requires a long LLM generation. If the LLM provider has a lower timeout than expected, that block errors silently and the job stalls.</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Diagnosis:</strong></p>
+    <p>Watch the per-book WebSocket channel. Every book job streams events:</p>
+    <div class="code-block"><pre>{ "type": "block_event", "block_id": "ch2-p4", "status": "ERROR", "error": "LLM timeout after 60s" }</pre></div>
+    <p>Open DevTools &rarr; Network &rarr; WS and filter on the book's WebSocket URL. Look for any frame with <code>"status": "ERROR"</code>.</p>
+    <p>For the KB health issue, the <code>BookHealthBanner</code> component in the Web UI should display a warning before compilation starts. If it does not appear, check that the KB's <code>meta.json</code> has <code>"status": "ready"</code> — see section 2.1 above.</p>
+
+    <p><strong>Fix:</strong></p>
+    <ol>
+      <li>If the KB needs reindexing: reindex first (section 2.1), then restart the book job.</li>
+      <li>If the LLM is timing out: increase <code>LLM_TIMEOUT_SECONDS</code> in <code>.env</code> or switch to a faster provider for compilation.</li>
+    </ol>
+  </section>
+
+  <!-- 3. Debugging Tools Reference -->
+  <section id="debugging-tools">
+    <h2>3. Debugging Tools Reference</h2>
+    <table>
+      <thead>
+        <tr><th>Tool</th><th>What to use it for</th><th>How to access</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Uvicorn logs</strong></td><td>Per-turn log lines, request errors, startup config</td><td>Terminal running the server</td></tr>
+        <tr><td><strong>Task logs</strong></td><td>KB ingestion failures, Book compilation errors</td><td><code>GET /api/v1/kb/&lt;name&gt;/tasks/&lt;id&gt;/log</code></td></tr>
+        <tr><td><strong>Browser DevTools &rarr; Network &rarr; WS</strong></td><td>Raw WebSocket frames, reconnect events, <code>seq</code> counters</td><td>F12 &rarr; Network &rarr; filter "WS"</td></tr>
+        <tr><td><strong>Browser DevTools &rarr; Console</strong></td><td>CORS errors, JS exceptions, failed fetch calls</td><td>F12 &rarr; Console</td></tr>
+        <tr><td><strong>FastAPI /docs</strong></td><td>Test any API endpoint directly without a client</td><td>http://localhost:8000/docs</td></tr>
+        <tr><td><strong>SQLite CLI</strong></td><td>Read <code>chat_history.db</code> directly, inspect raw rows</td><td><code>sqlite3 data/chat_history.db</code></td></tr>
+        <tr><td><strong><code>/api/v1/config</code> endpoint</strong></td><td>Confirm what settings the running server actually sees</td><td><code>curl http://localhost:8000/api/v1/config</code></td></tr>
+        <tr><td><strong>pytest</strong></td><td>Run integration tests against real DB</td><td><code>pytest tests/ -x -q</code></td></tr>
+        <tr><td><strong><code>deeptutor --debug</code></strong></td><td>Verbose CLI output (if flag is supported by your version)</td><td><code>deeptutor --debug</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. Reading Backend Logs -->
+  <section id="reading-logs">
+    <h2>4. Reading Backend Logs</h2>
+    <p>The backend uses structured logging via <code>loguru</code>. Each line is either plain text or JSON, depending on the <code>LOG_FORMAT</code> setting. Here is what a <strong>normal turn</strong> looks like:</p>
+
+    <div class="code-block"><pre>INFO  | orchestrator:handle:42 - turn_start session=abc123 capability=chat
+INFO  | rag_tool:search:88   - rag_search kb=my-kb query="what is recursion" top_k=5
+INFO  | rag_tool:search:104  - rag_results count=5 top_score=0.91
+INFO  | llm_client:stream:67 - llm_start model=gpt-4o tokens_in=1240
+INFO  | llm_client:stream:89 - llm_end tokens_out=312 latency_ms=2140
+INFO  | orchestrator:handle:61 - turn_end session=abc123 seq_end=47</pre></div>
+
+    <p><strong>What to look for in a failing turn:</strong></p>
+    <div class="code-block"><pre>INFO  | orchestrator:handle:42 - turn_start session=abc123 capability=chat
+INFO  | rag_tool:search:88   - rag_search kb=my-kb query="what is recursion" top_k=5
+WARNING | rag_service:search:201 - needs_reindex kb=my-kb reason=embedding_model_mismatch
+ERROR | capability:chat:134  - rag returned no results, falling back to LLM-only</pre></div>
+
+    <p>Or for an embedding error:</p>
+    <div class="code-block"><pre>ERROR | embedding_client:embed:45 - request failed: ConnectionRefused http://localhost:11434
+ERROR | rag_service:index:88   - index build failed kb=my-kb</pre></div>
+
+    <p>Key signals:</p>
+    <ul>
+      <li><code>needs_reindex</code> &rarr; go to section 2.1</li>
+      <li><code>ConnectionRefused</code> or <code>SSL</code> in embedding/LLM lines &rarr; sections 2.4 or 2.6</li>
+      <li><code>task_id</code> in the log &rarr; retrieve full task log via the API (section 2.7)</li>
+      <li><code>seq_end</code> not appearing &rarr; turn never completed (WebSocket or capability hung)</li>
+    </ul>
+  </section>
+
+  <!-- 5. Using FastAPI /docs -->
+  <section id="fastapi-docs">
+    <h2>5. Using FastAPI /docs for Endpoint Testing</h2>
+    <p>When a UI feature breaks, go to the source: test the endpoint directly.</p>
+    <ol>
+      <li>Open http://localhost:8000/docs in the browser.</li>
+      <li>Find the endpoint (e.g., <code>POST /api/v1/kb/{kb_name}/reindex</code>).</li>
+      <li>Click "Try it out".</li>
+      <li>Fill in parameters and click "Execute".</li>
+      <li>Read the response body and status code.</li>
+    </ol>
+    <p>This removes the browser client, the JavaScript, and the WebSocket from the picture. If the endpoint returns the right data here but the UI shows nothing, the bug is in the frontend. If the endpoint errors here, the bug is in the backend.</p>
+
+    <p>Useful endpoints to know during debugging:</p>
+    <table>
+      <thead>
+        <tr><th>Endpoint</th><th>Use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>GET /api/v1/health</code></td><td>Server alive check</td></tr>
+        <tr><td><code>GET /api/v1/config</code></td><td>What env vars the server loaded</td></tr>
+        <tr><td><code>GET /api/v1/kb</code></td><td>List all KBs and their status</td></tr>
+        <tr><td><code>GET /api/v1/kb/{name}/versions</code></td><td>List index versions + <code>meta.json</code> content</td></tr>
+        <tr><td><code>POST /api/v1/kb/{name}/reindex</code></td><td>Trigger reindex</td></tr>
+        <tr><td><code>GET /api/v1/kb/{name}/tasks</code></td><td>List background task history</td></tr>
+        <tr><td><code>GET /api/v1/kb/{name}/tasks/{id}/log</code></td><td>Stream task log</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 6. Reading the SQLite Database Directly -->
+  <section id="sqlite-direct">
+    <h2>6. Reading the SQLite Database Directly</h2>
+    <p>All chat history is stored in <code>data/chat_history.db</code>. You can inspect it without any API:</p>
+    <div class="code-block"><pre>sqlite3 data/chat_history.db</pre></div>
+
+    <p>Useful queries:</p>
+    <div class="code-block"><pre>-- List all sessions
+SELECT session_id, created_at, user_id FROM sessions ORDER BY created_at DESC LIMIT 20;
+
+-- Show the last 5 turns in a session
+SELECT seq, role, content, capability FROM turns
+WHERE session_id = 'abc123'
+ORDER BY seq DESC LIMIT 5;
+
+-- Find turns where RAG was used
+SELECT session_id, seq, content FROM turns
+WHERE metadata LIKE '%rag_search%'
+ORDER BY created_at DESC LIMIT 10;
+
+-- Check for error turns
+SELECT session_id, seq, error, created_at FROM turns
+WHERE error IS NOT NULL
+ORDER BY created_at DESC LIMIT 20;</pre></div>
+
+    <p>The <code>metadata</code> column stores a JSON blob with tool call records, RAG results, token counts, and timing. You can inspect it:</p>
+    <div class="code-block"><pre>SELECT json_extract(metadata, '$.rag_results[0].score') AS top_score
+FROM turns WHERE session_id = 'abc123' ORDER BY seq DESC LIMIT 1;</pre></div>
+
+    <p><strong>When is direct DB access useful?</strong></p>
+    <ul>
+      <li>The API is unreachable (server crashed)</li>
+      <li>Investigating data integrity after a failed migration</li>
+      <li>Checking whether a turn was saved at all (vs. the UI dropping the frame)</li>
+      <li>Comparing what was stored vs. what the client received</li>
+    </ul>
+  </section>
+
+  <!-- 7. Watching WebSocket Frames in DevTools -->
+  <section id="websocket-devtools">
+    <h2>7. Watching WebSocket Frames in DevTools</h2>
+    <ol>
+      <li>Open the browser, go to the DeepTutor Web UI.</li>
+      <li>Open DevTools (F12) &rarr; Network tab.</li>
+      <li>Filter by "WS" (WebSocket).</li>
+      <li>Reload the page or start a new chat turn.</li>
+      <li>Click the WebSocket connection row.</li>
+      <li>Click the "Messages" sub-tab.</li>
+    </ol>
+    <p>Each row is one frame. Green arrows = sent from browser. Red arrows = received from server.</p>
+
+    <p><strong>Frame types to recognize:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Type field</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>turn_start</code></td><td>Server acknowledged the new turn</td></tr>
+        <tr><td><code>token</code></td><td>One streamed token chunk</td></tr>
+        <tr><td><code>tool_call</code></td><td>Capability is calling a tool</td></tr>
+        <tr><td><code>tool_result</code></td><td>Tool returned a result</td></tr>
+        <tr><td><code>turn_end</code></td><td>Turn complete, final <code>seq</code> included</td></tr>
+        <tr><td><code>error</code></td><td>Something went wrong; read the <code>message</code> field</td></tr>
+        <tr><td><code>subscribe_turn</code></td><td>Browser requesting replay from a <code>seq</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="info-box">
+      <strong>To diagnose a stall:</strong> look at the last frame received before the spinner froze. If it is <code>tool_call</code> with no following <code>tool_result</code>, the tool is hanging. If it is <code>token</code> with no <code>turn_end</code>, the LLM stream was cut.
+    </div>
+  </section>
+
+  <!-- 8. The No-Mocks Testing Principle -->
+  <section id="no-mocks">
+    <h2>8. The No-Mocks Testing Principle</h2>
+    <p>DeepTutor's integration tests use a real SQLite database. There are no mock database layers.</p>
+
+    <p><strong>Why no mocks?</strong></p>
+    <p>An earlier incident demonstrated the cost: a database migration introduced a subtle column type change. The mocked test layer replicated the old schema in memory. All tests passed. The migration went to production and broke queries that the real database engine handled differently. The bug was invisible until users hit it.</p>
+
+    <p>The no-mocks rule means:</p>
+    <ul>
+      <li>Tests run against a real (temporary) SQLite file, created fresh for each test session</li>
+      <li>Migrations are applied to the real file before tests run</li>
+      <li>If a migration is broken, the test suite fails immediately — not after deploy</li>
+      <li>Test data reflects real constraints (column types, foreign keys, indexes)</li>
+    </ul>
+
+    <p><strong>What the tests cover:</strong></p>
+    <table>
+      <thead>
+        <tr><th>Area</th><th>What is tested</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>KB naming</td><td>Valid names, invalid characters, duplicates</td></tr>
+        <tr><td>Index version allocation</td><td>New version created on model change, existing version reused on match</td></tr>
+        <tr><td>Embedding dimension</td><td>Auto-discovery, explicit override, mismatch detection</td></tr>
+        <tr><td>Provider adapters</td><td>OpenAI, Ollama, and custom adapters return correct shape</td></tr>
+        <tr><td>CORS</td><td>Headers present/absent based on env config</td></tr>
+        <tr><td>Citation linkifier</td><td>Array indexes inside code blocks are not rewritten</td></tr>
+        <tr><td>Matrix dependency split</td><td>Matrix modules importable only when <code>.[matrix-e2e]</code> is installed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 9. Running the Test Suite -->
+  <section id="running-tests">
+    <h2>9. Running the Test Suite</h2>
+    <div class="code-block"><pre># Run all tests, stop on first failure, quiet output
+pytest tests/ -x -q
+
+# Run a specific test file
+pytest tests/test_rag_versioning.py -x -q
+
+# Run with verbose output (see each test name)
+pytest tests/ -v
+
+# Run only tests matching a keyword
+pytest tests/ -k "embedding" -v
+
+# Run and show local variables on failure (useful for DB state)
+pytest tests/ -x --tb=long -l</pre></div>
+
+    <p><strong>Interpreting failures:</strong></p>
+    <div class="code-block"><pre>FAILED tests/test_rag_versioning.py::test_reindex_on_model_change - AssertionError: expected status='ready', got 'failed'</pre></div>
+
+    <p>Read the full traceback. The last few lines before <code>AssertionError</code> show what the code was doing. Common patterns:</p>
+    <ul>
+      <li><code>AssertionError</code> on a status field &rarr; check the task log output printed in the test</li>
+      <li><code>sqlite3.OperationalError: no such column</code> &rarr; a migration was not applied; check <code>alembic upgrade head</code></li>
+      <li><code>httpx.ConnectError</code> &rarr; a test requires a live embedding/LLM endpoint that is not running; check if test is marked <code>@pytest.mark.integration</code> and whether you need to set <code>EMBEDDING_HOST</code></li>
+      <li><code>ImportError</code> &rarr; a test module requires an extras group; install it (section 2.5)</li>
+    </ul>
+  </section>
+
+  <!-- 10. Exercises -->
+  <section id="exercises">
+    <h2>10. Exercises</h2>
+    <p>These exercises involve deliberately breaking the system. Use a development environment, not production data.</p>
+
+    <h3>Exercise A — Trigger and Fix a CORS Error</h3>
+    <p><strong>Goal:</strong> reproduce the CORS block and fix it.</p>
+    <ol>
+      <li>Make sure the server is running with <code>AUTH_ENABLED=true</code>.</li>
+      <li>In <code>.env</code>, remove or comment out <code>CORS_ORIGIN</code>.</li>
+      <li>Restart the server.</li>
+      <li>Open the Web UI from a different origin (or use <code>curl</code> with an explicit <code>Origin</code> header):
+        <div class="code-block"><pre>curl -I -H "Origin: https://test.example.com" http://localhost:8000/api/v1/health</pre></div>
+      </li>
+      <li>Confirm <code>Access-Control-Allow-Origin</code> is missing from the response headers.</li>
+      <li>Open browser DevTools &rarr; Console. Confirm the CORS error message.</li>
+      <li>Fix it: add <code>CORS_ORIGIN=https://test.example.com</code> to <code>.env</code> and restart.</li>
+      <li>Repeat the curl check. Confirm the header is now present.</li>
+    </ol>
+
+    <div class="info-box">
+      <strong>Check your understanding:</strong> Why does the server return HTTP 200 even when CORS is broken? Who enforces the CORS policy?
+    </div>
+
+    <h3>Exercise B — Trigger and Fix an Embedding Model Mismatch</h3>
+    <p><strong>Goal:</strong> corrupt an index by switching embedding models, observe <code>needs_reindex</code>, then recover.</p>
+    <ol>
+      <li>Create a test KB with a small document:
+        <div class="code-block"><pre>curl -X POST http://localhost:8000/api/v1/kb \
+  -H "Content-Type: application/json" \
+  -d '{"name": "test-mismatch-kb"}'
+# upload a document via /docs UI</pre></div>
+      </li>
+      <li>Wait for indexing to complete. Verify <code>meta.json</code>:
+        <div class="code-block"><pre>cat data/knowledge_bases/test-mismatch-kb/version-1/meta.json</pre></div>
+      </li>
+      <li>Change the embedding model in <code>.env</code>:
+        <div class="code-block"><pre># If it was text-embedding-3-small, change to text-embedding-ada-002 (or vice versa)
+EMBEDDING_MODEL=text-embedding-ada-002</pre></div>
+      </li>
+      <li>Restart the server. Ask a question against <code>test-mismatch-kb</code>.</li>
+      <li>Check the backend log. You should see <code>needs_reindex reason=embedding_model_mismatch</code>.</li>
+      <li>Trigger reindex:
+        <div class="code-block"><pre>curl -X POST http://localhost:8000/api/v1/kb/test-mismatch-kb/reindex</pre></div>
+      </li>
+      <li>Watch the task log until <code>status</code> is <code>ready</code>. Ask the question again.</li>
+    </ol>
+
+    <div class="info-box">
+      <strong>Check your understanding:</strong> After reindexing, how many version directories exist under <code>data/knowledge_bases/test-mismatch-kb/</code>? Why is the old version kept?
+    </div>
+
+    <h3>Exercise C — Trigger and Fix a Missing Module Error</h3>
+    <p><strong>Goal:</strong> reproduce a <code>ModuleNotFoundError</code> and fix it with the correct extras group.</p>
+    <ol>
+      <li>Create a fresh virtual environment:
+        <div class="code-block"><pre>python -m venv /tmp/dt-test-venv
+source /tmp/dt-test-venv/bin/activate</pre></div>
+      </li>
+      <li>Install only the base package (no extras):
+        <div class="code-block"><pre>pip install deeptutor</pre></div>
+      </li>
+      <li>Try to start the server:
+        <div class="code-block"><pre>deeptutor serve</pre></div>
+      </li>
+      <li>Observe the <code>ModuleNotFoundError</code>. Note which module is missing.</li>
+      <li>Install the correct extras group based on the error (section 2.5):
+        <div class="code-block"><pre>pip install "deeptutor[server]"</pre></div>
+      </li>
+      <li>Try to start the server again. Confirm it starts.</li>
+      <li>Deactivate and remove the test venv:
+        <div class="code-block"><pre>deactivate
+rm -rf /tmp/dt-test-venv</pre></div>
+      </li>
+    </ol>
+
+    <div class="info-box">
+      <strong>Bonus:</strong> repeat with <code>.[tutorbot]</code> omitted to see the TutorBot channel <code>ImportError</code>.
+    </div>
+  </section>
+
+  <!-- What's Next -->
+  <section id="whats-next">
+    <h2>What's Next</h2>
+    <p><strong>Phase 14</strong> — Production Deployment &amp; Scaling: containerization with Docker, reverse proxy configuration, multi-worker uvicorn, persistent storage strategies, and monitoring in production.</p>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-12-tutorbot.html" class="nav-btn nav-btn-prev">&larr; Phase 12: TutorBot &amp; Channels</a>
+    <a href="phase-14-design-judgment.html" class="nav-btn nav-btn-next">Phase 14: Design Judgment &rarr;</a>
+  </div>
+
+  <footer>
+    Phase 13 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

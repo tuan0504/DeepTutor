@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 08 — Book Engine | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item active">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 08 · Intermediate · ~3 hours</div>
+    <h1 class="hero-title">Book Engine: Turning a Knowledge Base into a Structured Book</h1>
+    <p class="hero-subtitle">Understand how the Book Engine pipeline turns user intent + source material into a fully compiled, interactive book — and how every piece of the system fits together.</p>
+  </div>
+
+  <!-- 1. What the Book Engine Is -->
+  <section id="what-is-book-engine">
+    <h2>1. What the Book Engine Is and Why It Replaced Guided Learning</h2>
+    <p>Before v1.2.0, DeepTutor had a <strong>Guided Learning</strong> module. It produced flat, linear lesson sequences: a list of Q&amp;A steps driven by a single LLM call. It worked, but it had two hard limits:</p>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <h4>Not extensible</h4>
+        <p>Adding a new content type (say, a timeline or a force-directed graph) required rewriting the module from scratch.</p>
+      </div>
+      <div class="concept-card">
+        <h4>Not rich enough</h4>
+        <p>Real learning content needs quizzes with grading, code blocks with syntax highlighting, flash cards with flip animations, deep-dive sections, and visual figures — all in one document.</p>
+      </div>
+    </div>
+
+    <p>The <strong>Book Engine</strong> (v1.2.0+) replaced Guided Learning entirely. It treats a book as a tree of typed blocks. Each block type has its own dedicated generator. Adding a new block type means adding one file under <code>deeptutor/book/blocks/</code> and one YAML prompt under <code>deeptutor/book/prompts/</code> — nothing else changes.</p>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Entry Point</div>
+      <p>In DeepTutor v1.3.10, the Book Engine is the primary long-form learning artifact. It lives under <code>deeptutor/book/</code>. The single class you call to start a book is <code>BookEngine</code> in <code>deeptutor/book/engine.py</code>.</p>
+    </div>
+  </section>
+
+  <!-- 2. The 5-Stage Pipeline -->
+  <section id="five-stage-pipeline">
+    <h2>2. The 5-Stage Pipeline</h2>
+    <p>A book does not generate in one shot. It goes through five sequential stages, each building on the output of the previous one. Each stage emits WebSocket events so the browser updates in real time (see §6).</p>
+
+    <div class="flowchart">
+      <div class="flow-node">User intent + KB name</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node"><strong>Stage 1 — IDEATION</strong><br>LLM proposes a book outline from intent + source material<br><small>(Ideation agent)</small></div>
+      <div class="flow-arrow">↓ BookProposal (title, chapter list, learning objectives)</div>
+      <div class="flow-node"><strong>Stage 2 — SOURCE EXPLORATION</strong><br>Deep RAG retrieval over the KB<br>KB health check runs here (see §7)<br><small>(SourceExplorer)</small></div>
+      <div class="flow-arrow">↓ SourceMap (per-chapter evidence bundles)</div>
+      <div class="flow-node"><strong>Stage 3 — SPINE SYNTHESIS</strong><br>Merges proposal + sources into the canonical<br>Book → Spine → Chapter → Page tree<br><small>(SpineSynthesizer)</small></div>
+      <div class="flow-arrow">↓ Spine JSON (persisted to storage)</div>
+      <div class="flow-node"><strong>Stage 4 — PAGE PLANNING</strong><br>Designs each page as an ordered list of typed blocks<br><small>(PagePlanner)</small></div>
+      <div class="flow-arrow">↓ Block manifest per page</div>
+      <div class="flow-node"><strong>Stage 5 — BLOCK COMPILATION</strong><br>BookCompiler dispatches each block to its generator<br>Blocks compile in parallel (background queue)<br>Placeholder blocks shown in UI while waiting<br><small>(BookCompiler)</small></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Compiled Book (readable in PageReader UI)</div>
+    </div>
+
+    <h3>Key entry point</h3>
+    <p><code>deeptutor/book/engine.py</code> — <code>BookEngine</code> is the single class you call to start a book. It owns the stage sequencing and delegates to agents and the compiler.</p>
+  </section>
+
+  <!-- 3. All 14 Block Types -->
+  <section id="block-types">
+    <h2>3. All 14 Block Types</h2>
+    <p>After Stage 4 (Page Planning), each page is a sequence of typed blocks. Stage 5 dispatches every block to a dedicated generator under <code>deeptutor/book/blocks/</code>.</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Block type</th>
+            <th>What it renders</th>
+            <th>Special behavior</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>text</code></td><td>Rich paragraph(s) with Markdown</td><td>Plain prose, most common block</td></tr>
+          <tr><td><code>callout</code></td><td>Highlighted note/warning/tip box</td><td>Has a severity level: info / warning / tip</td></tr>
+          <tr><td><code>quiz</code></td><td>Multiple-choice or short-answer question</td><td><strong>Inline grading</strong> — answer is checked without a round-trip</td></tr>
+          <tr><td><code>flash_cards</code></td><td>Stack of front/back card pairs</td><td><strong>Flip animation</strong> on click; card state persisted per user</td></tr>
+          <tr><td><code>code</code></td><td>Syntax-highlighted code block</td><td>Language tag drives highlighting; copyable</td></tr>
+          <tr><td><code>figure</code></td><td>Diagram or chart</td><td><strong>Figure constraint mode</strong> — LLM restricted to svg / chartjs / mermaid; plain HTML is not allowed</td></tr>
+          <tr><td><code>deep_dive</code></td><td>Expandable section for advanced detail</td><td>Collapsed by default; toggle to expand</td></tr>
+          <tr><td><code>animation</code></td><td>Step-through visual animation</td><td>Steps are JSON-driven; browser renders each frame</td></tr>
+          <tr><td><code>interactive</code></td><td>User-manipulable component</td><td>Input controls trigger state updates without a new LLM call</td></tr>
+          <tr><td><code>timeline</code></td><td>Horizontal or vertical event sequence</td><td>Events have date, title, description</td></tr>
+          <tr><td><code>concept_graph</code></td><td>Node-link diagram of concepts</td><td>Renders as an <strong>interactive force-directed diagram</strong> (D3)</td></tr>
+          <tr><td><code>section</code></td><td>Heading / divider block</td><td>Used to group other blocks; has no LLM-generated body</td></tr>
+          <tr><td><code>user_note</code></td><td>Empty editable area for learner notes</td><td>Never compiled by the LLM; user fills it in</td></tr>
+          <tr><td><code>placeholder</code></td><td>Spinner shown while block is compiling</td><td>Replaced in-place when the real block arrives over WebSocket</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Notes on special block types</h3>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">figure constraint mode — deeptutor/book/blocks/figure.py</div>
+      <p>The generator's system prompt explicitly forbids emitting raw HTML. Only three output formats are accepted: inline SVG, a Chart.js config object, or a Mermaid diagram string. This prevents the figure block from embedding arbitrary markup that would break the page renderer.</p>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">concept_graph — deeptutor/book/blocks/concept_graph.py</div>
+      <p>The LLM outputs a nodes-and-edges JSON structure. The browser receives that JSON and renders it with D3's force simulation. Users can drag nodes. The layout is not pre-calculated server-side.</p>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">placeholder — deeptutor/book/blocks/placeholder.py</div>
+      <p>This is the only block type that contains no LLM-generated content. When the Page Planning stage produces a block manifest, the system immediately emits a <code>placeholder</code> block for every entry. As each real block finishes compiling, a <code>block_ready</code> WebSocket event carries the replacement content. The UI swaps the placeholder in-place.</p>
+    </div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">quiz — deeptutor/book/blocks/quiz.py</div>
+      <p>The correct answer and a grading function are embedded in the block data at compile time. When the user submits an answer, the browser grades locally for multiple-choice, or sends the answer to a lightweight endpoint for short-answer grading. No full LLM round-trip is needed for multiple-choice.</p>
+    </div>
+  </section>
+
+  <!-- 4. Data Model -->
+  <section id="data-model">
+    <h2>4. Data Model: Book → Spine → Chapter → Page → Block</h2>
+    <p>Defined in <code>deeptutor/book/models.py</code>. All dataclasses use Python <code>@dataclass</code>. The <code>Spine</code> is serialized to JSON and written to disk by <code>deeptutor/book/storage.py</code> after Stage 3 completes. Individual block payloads are appended to the same storage directory as they finish compiling.</p>
+
+    <div class="code-block"><pre>Book
+ ├── id: str
+ ├── title: str
+ ├── kb_name: str               ← which Knowledge Base was used
+ ├── status: BookStatus         ← IDEATING / SPINE_READY / COMPILING / DONE / ERROR
+ ├── created_at: datetime
+ └── spine: Spine
+       ├── description: str
+       └── chapters: list[Chapter]
+             ├── Chapter
+             │     ├── id: str
+             │     ├── title: str
+             │     ├── summary: str
+             │     └── pages: list[Page]
+             │           └── Page
+             │                 ├── id: str
+             │                 ├── title: str
+             │                 └── blocks: list[Block]
+             │                       └── Block
+             │                             ├── id: str
+             │                             ├── type: str      ← one of the 14 types
+             │                             ├── content: dict  ← type-specific payload
+             │                             └── status: BlockStatus
+             └── Chapter …</pre></div>
+
+    <h3>Storage layout</h3>
+    <p><code>deeptutor/book/storage.py</code> creates one directory per book under <code>data/books/</code>:</p>
+
+    <div class="code-block"><pre>data/books/
+  {book_id}/
+    meta.json          ← Book metadata, status, spine summary
+    spine.json         ← Full Spine / Chapter / Page / Block manifest
+    blocks/
+      {block_id}.json  ← One file per compiled block</pre></div>
+  </section>
+
+  <!-- 5. Parallel Block Compilation -->
+  <section id="parallel-compilation">
+    <h2>5. Parallel Block Compilation</h2>
+    <p>The <code>BookCompiler</code> (<code>deeptutor/book/compiler.py</code>) does not compile blocks one at a time. After Stage 4 produces the block manifest, it pushes every block onto a <strong>background priority queue</strong>. Workers pull from the queue and call the appropriate block generator.</p>
+
+    <div class="flowchart">
+      <div class="flow-node">Page manifest (list of block specs)</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">BookCompiler.compile_page()</div>
+      <div class="flow-arrow">↓ for each block spec: enqueue(block_spec, priority=page_index)</div>
+      <div class="flow-node">Worker-1 &nbsp;&nbsp;&nbsp;&nbsp; Worker-2 &nbsp;&nbsp;&nbsp;&nbsp; Worker-3 &nbsp;&nbsp; … (asyncio tasks)<br>generator &nbsp;&nbsp; generator &nbsp;&nbsp; generator<br>returns &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; returns &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; returns<br>content &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; content &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; content</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">storage.write_block()</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">WebSocket event: block_ready</div>
+    </div>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Concurrency Setting</div>
+      <p>Workers are asyncio tasks, not OS threads. The number of concurrent workers is controlled by <code>BOOK_COMPILER_WORKERS</code> in your environment (default: 4).</p>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Priority</div>
+      <p>Earlier pages in the book get lower priority numbers, so they compile first. A user reading Chapter 1 will see blocks appear before Chapter 3 blocks even start.</p>
+    </div>
+
+    <h3>_rag_helpers.py</h3>
+    <p><code>deeptutor/book/blocks/_rag_helpers.py</code>: Block generators that need source evidence (e.g., <code>text</code>, <code>deep_dive</code>, <code>timeline</code>) call shared RAG helpers from this module instead of calling <code>RAGService</code> directly. This keeps the retrieval logic in one place and lets each generator specify which parts of the <code>SourceMap</code> it needs.</p>
+  </section>
+
+  <!-- 6. WebSocket Fan-Out -->
+  <section id="websocket-fanout">
+    <h2>6. WebSocket Fan-Out for Real-Time Progress</h2>
+    <p><code>deeptutor/book/streaming.py</code> — manages a per-book WebSocket channel.</p>
+    <p><strong>Endpoint:</strong> <code>WS /api/v1/book/ws/{book_id}</code></p>
+    <p>Any number of browser tabs (or API clients) can connect to the same <code>book_id</code> stream. When a block finishes compiling, the streaming module fans the event out to all connected clients simultaneously.</p>
+
+    <div class="flowchart">
+      <div class="flow-node">Block generator finishes</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">BookStreaming.emit(book_id, event)</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Client A &nbsp;&nbsp;&nbsp; Client B &nbsp;&nbsp;&nbsp; Client C &nbsp;&nbsp; (all watching the same book)</div>
+    </div>
+
+    <h3>Event types</h3>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>When emitted</th>
+            <th>Payload</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>stage_start</code></td><td>Each pipeline stage begins</td><td><code>{stage: "ideation"}</code></td></tr>
+          <tr><td><code>proposal_ready</code></td><td>Stage 1 completes</td><td>Full <code>BookProposal</code> JSON</td></tr>
+          <tr><td><code>spine_ready</code></td><td>Stage 3 completes</td><td>Full <code>Spine</code> JSON</td></tr>
+          <tr><td><code>page_planned</code></td><td>Each page's block manifest is ready</td><td><code>{page_id, block_specs}</code></td></tr>
+          <tr><td><code>block_ready</code></td><td>A block finishes compiling</td><td><code>{block_id, type, content}</code></td></tr>
+          <tr><td><code>book_done</code></td><td>All blocks compiled</td><td><code>{book_id, elapsed_ms}</code></td></tr>
+          <tr><td><code>error</code></td><td>Any stage fails</td><td><code>{stage, message}</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Placeholder replacement</div>
+      <p>The browser replaces <code>placeholder</code> blocks with real content upon receiving <code>block_ready</code>. No page reload is required.</p>
+    </div>
+  </section>
+
+  <!-- 7. KB Health Check -->
+  <section id="kb-health-check">
+    <h2>7. KB Health Check</h2>
+    <p><code>deeptutor/book/kb_health.py</code></p>
+    <p>Before the Source Exploration stage begins, <code>BookEngine</code> calls <code>KBHealthChecker.check(kb_name)</code>. This verifies:</p>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <h4>Check 1 — Existence</h4>
+        <p>The KB exists and is not empty.</p>
+      </div>
+      <div class="concept-card">
+        <h4>Check 2 — Index status</h4>
+        <p>At least one index version has status <code>ready</code> (not <code>needs_reindex</code> or <code>building</code>).</p>
+      </div>
+      <div class="concept-card">
+        <h4>Check 3 — Embedding model</h4>
+        <p>The index was built with the currently configured embedding model — no signature mismatch.</p>
+      </div>
+      <div class="concept-card">
+        <h4>On failure</h4>
+        <p>The engine emits an <code>error</code> event and halts. The Web UI shows a <strong>BookHealthBanner</strong> telling the user exactly which condition failed and what to do.</p>
+      </div>
+    </div>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Why it matters</div>
+      <p>Book compilation fires many parallel RAG queries. If the KB index is stale or corrupt, all those queries return bad results quietly — the book compiles but its content is hallucinated or empty. The health check catches this before any tokens are spent.</p>
+    </div>
+  </section>
+
+  <!-- 8. API Endpoints and CLI Commands -->
+  <section id="api-cli">
+    <h2>8. API Endpoints and CLI Commands</h2>
+
+    <h3>REST API</h3>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th>Path</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>POST</code></td><td><code>/api/v1/book/create</code></td><td>Start a new book (intent + kb_name in body). Returns <code>book_id</code>.</td></tr>
+          <tr><td><code>POST</code></td><td><code>/api/v1/book/{book_id}/confirm-proposal</code></td><td>User approves Stage 1 proposal; pipeline continues to Stage 2.</td></tr>
+          <tr><td><code>POST</code></td><td><code>/api/v1/book/{book_id}/confirm-spine</code></td><td>User approves the Spine; pipeline continues to Stage 4.</td></tr>
+          <tr><td><code>POST</code></td><td><code>/api/v1/book/{book_id}/compile-page</code></td><td>Trigger compilation of a specific page on demand.</td></tr>
+          <tr><td><code>GET</code></td><td><code>/api/v1/book/list</code></td><td>List all books for the authenticated user.</td></tr>
+          <tr><td><code>GET</code></td><td><code>/api/v1/book/{book_id}</code></td><td>Fetch full book data (spine + all compiled blocks).</td></tr>
+          <tr><td><code>DELETE</code></td><td><code>/api/v1/book/{book_id}</code></td><td>Delete a book and its storage directory.</td></tr>
+          <tr><td><code>WS</code></td><td><code>/api/v1/book/ws/{book_id}</code></td><td>Real-time compilation event stream.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">User confirmation steps</div>
+      <p>The pipeline does not auto-advance past Stage 1 or Stage 3. The user must call <code>confirm-proposal</code> and <code>confirm-spine</code> explicitly. This lets the user edit the proposal (rename chapters, remove pages) before the system invests in full compilation.</p>
+    </div>
+
+    <h3>CLI</h3>
+
+    <div class="code-block"><pre># Create a book from a KB
+deeptutor book create --kb my-kb --intent "Teach me about recursion"
+
+# List all books
+deeptutor book list
+
+# Inspect a book (prints spine JSON to stdout)
+deeptutor book show {book_id}
+
+# Delete a book
+deeptutor book delete {book_id}</pre></div>
+
+    <p>The CLI connects to the local server over HTTP; it is a thin wrapper over the REST API.</p>
+  </section>
+
+  <!-- 9. Book Engine vs ChatOrchestrator -->
+  <section id="book-vs-chat">
+    <h2>9. How the Book Engine Differs from ChatOrchestrator</h2>
+    <p>A common question: "Is book generation just another capability routed through <code>ChatOrchestrator</code>?"</p>
+    <p>No. They are parallel subsystems.</p>
+
+    <div class="code-block"><pre>Incoming request
+       │
+       ├─── /api/v1/ws ──────► ChatOrchestrator ──► Capability ──► StreamBus
+       │                        (real-time chat)
+       │
+       └─── /api/v1/book/* ──► BookEngine ──────────► BookStreaming
+                                (book pipeline)         (per-book WS)</pre></div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>ChatOrchestrator</th>
+            <th>BookEngine</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Entry point</td><td><code>deeptutor/runtime/orchestrator.py</code></td><td><code>deeptutor/book/engine.py</code></td></tr>
+          <tr><td>Streaming</td><td><code>deeptutor/core/stream_bus.py</code></td><td><code>deeptutor/book/streaming.py</code></td></tr>
+          <tr><td>Output</td><td><code>StreamEvent</code> tokens for chat UI</td><td><code>Block</code> JSON for page renderer</td></tr>
+          <tr><td>Parallelism</td><td>Single agentic loop per message</td><td>Background queue, many parallel workers</td></tr>
+          <tr><td>Statefulness</td><td>Stateless per turn (history in context)</td><td>Persistent book directory on disk</td></tr>
+          <tr><td>LLM calls</td><td>1 agentic loop</td><td>4 agents + N block generators (all separate)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Shared components</div>
+      <p>The Book Engine does use <code>RAGService</code> internally (via <code>_rag_helpers.py</code>), but it never passes a <code>UnifiedContext</code> to <code>ChatOrchestrator</code>. The two systems share the KB layer and the LLM client, but nothing else.</p>
+    </div>
+  </section>
+
+  <!-- 10. Web UI Wizard Flow -->
+  <section id="web-ui-wizard">
+    <h2>10. Web UI Wizard Flow</h2>
+    <p>The front-end walks the user through book creation in four screens:</p>
+
+    <div class="flowchart">
+      <div class="flow-node"><strong>BookCreator</strong><br>Step 1: Enter intent + select KB<br>Step 2: Review BookProposal → call confirm-proposal<br>Step 3: Review Spine in SpineEditor → call confirm-spine</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node"><strong>SpineEditor</strong><br>Drag-and-drop chapter/page reordering<br>Rename chapters and pages<br>Delete unwanted pages before compilation starts</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node"><strong>PageReader</strong> (compilation in progress + complete)<br>Left sidebar: outline navigator (Chapter / Page tree)<br>Main area: block renderers (one component per block type)<br>Placeholders animate as real blocks arrive over WebSocket</div>
+      <div class="flow-arrow">↓ (visible throughout compilation)</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff"><strong>BookProgressTimeline</strong><br>Shows which stage is active, which pages are done, overall % compiled<br>Displayed as an overlay or sidebar depending on viewport size</div>
+    </div>
+  </section>
+
+  <!-- 11. Exercises -->
+  <section id="exercises">
+    <h2>11. Exercises</h2>
+
+    <h3>Exercise 1 — Create a book from a KB</h3>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Steps</div>
+      <ul>
+        <li>Make sure you have a KB with at least 5 documents indexed and in <code>ready</code> status.</li>
+        <li>In the Web UI, navigate to <strong>Books → New Book</strong>. Enter an intent like "Explain the main concepts in this KB to a first-year student."</li>
+        <li>Watch the <code>BookProgressTimeline</code>. Note which stage is active and when <code>spine_ready</code> fires.</li>
+        <li>Click through the <code>SpineEditor</code>. Rename one chapter, delete one page you do not need, then click <strong>Confirm Spine</strong>.</li>
+        <li>Open the browser's Network tab → WS tab. Find the connection to <code>/api/v1/book/ws/{book_id}</code>. Watch <code>block_ready</code> events arrive. Which blocks finish first?</li>
+      </ul>
+    </div>
+
+    <h3>Exercise 2 — Inspect the Spine JSON</h3>
+    <p>After confirming the spine, run:</p>
+
+    <div class="code-block"><pre>deeptutor book show {book_id}</pre></div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Answer these questions</div>
+      <ul>
+        <li>How many chapters did the SpineSynthesizer produce?</li>
+        <li>How many pages total?</li>
+        <li>What block types appear most often in the <code>blocks</code> list of each page?</li>
+        <li>Can you find a <code>placeholder</code> block that has not been replaced yet? Re-run the command a minute later — has it changed?</li>
+      </ul>
+    </div>
+
+    <h3>Exercise 3 — Watch a block compile in real time via WebSocket</h3>
+    <p>Using any WebSocket client (e.g., <code>websocat</code>, the browser console, or Postman):</p>
+
+    <div class="code-block"><pre>websocat ws://localhost:8000/api/v1/book/ws/{book_id}</pre></div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Steps</div>
+      <ul>
+        <li>Start a new book compilation.</li>
+        <li>Watch the raw JSON events stream in. Identify <code>stage_start</code>, <code>spine_ready</code>, <code>page_planned</code>, and <code>block_ready</code> events.</li>
+        <li>Pick one <code>block_ready</code> event for a <code>concept_graph</code> block. Copy the <code>content</code> field. What does the nodes-and-edges structure look like?</li>
+      </ul>
+    </div>
+
+    <h3>Exercise 4 — Trigger a KB health check failure</h3>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Steps</div>
+      <ul>
+        <li>Note your current <code>EMBEDDING_MODEL</code> setting.</li>
+        <li>Change <code>EMBEDDING_MODEL</code> to a different model name in <code>.env</code> (do not re-index).</li>
+        <li>Try to create a new book against that KB.</li>
+        <li>Observe the <code>BookHealthBanner</code> in the UI and the <code>error</code> event in the WebSocket stream.</li>
+        <li>Restore the original <code>EMBEDDING_MODEL</code>. What are your options to fix the mismatch? (Hint: read <code>deeptutor/services/rag/index_versioning.py</code>.)</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-07-kb-embeddings.html" class="nav-btn nav-btn-prev">← Phase 07: Knowledge Base &amp; Embeddings</a>
+    <a href="phase-09-memory-skills.html" class="nav-btn nav-btn-next">Phase 09: Memory &amp; Skills →</a>
+  </div>
+
+  <footer>
+    Phase 08 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

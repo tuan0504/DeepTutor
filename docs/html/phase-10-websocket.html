@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 10 — WebSocket &amp; Session Persistence | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item active">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 10 · Intermediate · ~3 hours</div>
+    <h1 class="hero-title">WebSocket &amp; Session Persistence</h1>
+    <p class="hero-subtitle">Understand how DeepTutor maintains a live streaming connection, survives network drops without losing tokens, and persists every conversation turn to a durable store.</p>
+  </div>
+
+  <!-- 1. Why One Unified WebSocket Endpoint -->
+  <section id="unified-endpoint">
+    <h2>1. Why One Unified WebSocket Endpoint</h2>
+    <p>DeepTutor v1.3.10 exposes a single WebSocket endpoint:</p>
+
+    <div class="code-block"><pre>ws://your-host/api/v1/ws</pre></div>
+
+    <p>Earlier designs used separate HTTP endpoints per feature (one for chat, one for deep_research, one for reconnect). That approach forced the browser to manage multiple connection lifecycles and duplicate reconnect logic for each feature. The unified endpoint solves this by making all features speak the same message protocol over a single persistent socket.</p>
+
+    <p>Practical consequences for the client:</p>
+    <ul>
+      <li>One connection to open on page load, one to close on unload.</li>
+      <li>One reconnect handler that works for every capability (chat, deep_research, deep_solve, etc.).</li>
+      <li>One place in the browser to add auth headers, heartbeat logic, or connection-quality metrics.</li>
+    </ul>
+  </section>
+
+  <!-- 2. The Four Client → Server Message Types -->
+  <section id="message-types">
+    <h2>2. The Four Client &rarr; Server Message Types</h2>
+    <p>Every message the browser sends is a JSON object with a <code>"type"</code> field. There are exactly four types.</p>
+
+    <h3>2.1 <code>start_turn</code> — Begin a New Turn</h3>
+    <p>Sent when the user submits a message.</p>
+
+    <div class="code-block"><pre>{
+  "type": "start_turn",
+  "session_id": "sess_abc123",
+  "message": "Explain the chain rule with an example.",
+  "capability": "chat",
+  "knowledge_base": "calculus-kb",
+  "config_overrides": {
+    "temperature": 0.3
+  }
+}</pre></div>
+
+    <p>The server creates a new <code>TurnRuntimeManager</code>, builds a <code>UnifiedContext</code>, attaches a fresh <code>StreamBus</code>, and starts the capability pipeline. The first <code>StreamEvent</code> emitted by the bus arrives at the browser within milliseconds.</p>
+
+    <h3>2.2 <code>subscribe_turn</code> — Reconnect to an In-Progress Turn</h3>
+    <p>Sent by the browser after it detects a dropped connection and reconnects.</p>
+
+    <div class="code-block"><pre>{
+  "type": "subscribe_turn",
+  "session_id": "sess_abc123",
+  "last_seq": 47
+}</pre></div>
+
+    <p><code>last_seq</code> is the highest <code>seq</code> the browser received before the drop. The <code>StreamBus</code> replays every event whose <code>seq &gt; last_seq</code> from its <code>_history</code> list, then switches to live delivery. The turn continues as if the drop never happened.</p>
+
+    <h3>2.3 <code>regenerate</code> — Regenerate the Last Response</h3>
+    <p>Sent when the user clicks "Regenerate".</p>
+
+    <div class="code-block"><pre>{
+  "type": "regenerate",
+  "session_id": "sess_abc123"
+}</pre></div>
+
+    <p>The server discards the last assistant turn from working memory (not from SQLite), resets the <code>StreamBus</code>, and reruns the same capability with the same <code>UnifiedContext</code>. The browser receives a fresh stream of events starting from <code>seq: 0</code> again.</p>
+
+    <h3>2.4 <code>cancel_turn</code> — Cancel the Current Turn</h3>
+    <p>Sent when the user clicks "Stop".</p>
+
+    <div class="code-block"><pre>{
+  "type": "cancel_turn",
+  "session_id": "sess_abc123"
+}</pre></div>
+
+    <p>The server raises <code>asyncio.CancelledError</code> inside the running pipeline. <code>TurnRuntimeManager</code> catches it cleanly, saves whatever partial content was captured, and closes the <code>StreamBus</code>. The browser receives a final <code>STATUS</code> event with <code>content: "cancelled"</code>.</p>
+  </section>
+
+  <!-- 3. StreamEvent -->
+  <section id="stream-event">
+    <h2>3. StreamEvent — The Currency of the Bus</h2>
+    <p>Every piece of data that flows from the server to the browser is a <code>StreamEvent</code>.</p>
+
+    <div class="code-block"><pre># deeptutor/core/stream_bus.py
+@dataclass
+class StreamEvent:
+    type: StreamEventType    # CONTENT, TOOL_CALL, TOOL_RESULT, STATUS, ERROR, DONE
+    content: str             # token or message content
+    seq: int                 # monotonically increasing sequence counter
+    metadata: dict           # capability, call_id, call_kind, trace info</pre></div>
+
+    <h3>The Six Event Types</h3>
+    <table>
+      <thead>
+        <tr><th><code>type</code></th><th><code>content</code> value</th><th>Typical use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>CONTENT</code></td><td>a streamed token or text chunk</td><td>LLM output tokens</td></tr>
+        <tr><td><code>TOOL_CALL</code></td><td>tool name + arguments (JSON string)</td><td>LLM is calling a tool</td></tr>
+        <tr><td><code>TOOL_RESULT</code></td><td>tool return value</td><td>Result injected back into context</td></tr>
+        <tr><td><code>STATUS</code></td><td>short label like <code>"thinking"</code>, <code>"searching"</code>, <code>"cancelled"</code></td><td>UI spinner / status bar</td></tr>
+        <tr><td><code>ERROR</code></td><td>error message string</td><td>Pipeline failure</td></tr>
+        <tr><td><code>DONE</code></td><td>empty string</td><td>Turn is complete</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Why <code>seq</code> Matters</h3>
+    <p><code>seq</code> is a monotonically increasing integer, starting at 0 for every new turn. The browser stores the highest <code>seq</code> it has received. If the connection drops at <code>seq: 47</code>, the browser reconnects and sends <code>subscribe_turn</code> with <code>last_seq: 47</code>. The <code>StreamBus</code> replays events 48, 49, 50&hellip; and resumes live delivery from there. Without <code>seq</code>, the browser would have to restart the turn entirely or accept a garbled partial response.</p>
+  </section>
+
+  <!-- 4. Reconnect / Resume -->
+  <section id="reconnect-resume">
+    <h2>4. Reconnect / Resume — Step by Step</h2>
+    <p>The zero-token-loss reconnect mechanism depends on <code>seq</code> and the <code>StreamBus._history</code> list.</p>
+
+    <div class="code-block"><pre>NORMAL FLOW
+───────────
+Browser ──start_turn──────────────────────────────► Server
+                                                        │
+                                                   StreamBus created
+                                                   _history = []
+                                                        │
+Server ──StreamEvent(seq=0, type=STATUS)──────────────► Browser  (browser stores last_seq=0)
+Server ──StreamEvent(seq=1, type=CONTENT, "The ")─────► Browser  (last_seq=1)
+Server ──StreamEvent(seq=2, type=CONTENT, "chain")────► Browser  (last_seq=2)
+   ...
+   *** NETWORK DROP ***
+Server ──StreamEvent(seq=47, type=CONTENT, "rule")────►  [LOST]
+Server ──StreamEvent(seq=48, type=CONTENT, " is")─────►  [LOST]
+   ...
+
+RECONNECT FLOW
+──────────────
+Browser ──subscribe_turn { last_seq: 46 }────────────► Server
+                                                        │
+                                                  StreamBus._history has all events
+                                                  replay events where seq &gt; 46:
+                                                    → emit seq=47 from history
+                                                    → emit seq=48 from history
+                                                    → emit seq=49 from history (live)
+                                                    → ... continue live
+                                                        │
+Server ──StreamEvent(seq=47, type=CONTENT, "rule")────► Browser  (resumes seamlessly)
+Server ──StreamEvent(seq=48, type=CONTENT, " is")─────► Browser</pre></div>
+
+    <div class="info-box">
+      <strong>Key detail:</strong> <code>_history</code> is kept in memory for the lifetime of the turn only. Once <code>DONE</code> is emitted and the <code>StreamBus</code> is closed, <code>_history</code> is garbage-collected. Long-term storage of content happens in SQLite, not in memory.
+    </div>
+  </section>
+
+  <!-- 5. StreamBus Internals -->
+  <section id="streambus-internals">
+    <h2>5. StreamBus Internals</h2>
+    <p>Source: <code>deeptutor/core/stream_bus.py</code></p>
+
+    <div class="code-block"><pre>StreamBus
+  ├── _subscribers: list[asyncio.Queue]   ← one queue per active WebSocket subscriber
+  ├── _history: list[StreamEvent]         ← full event log for this turn
+  └── _closed: bool                       ← True after DONE is emitted</pre></div>
+
+    <h3>Fan-Out Pattern</h3>
+    <p>When the capability emits a token, <code>StreamBus.emit()</code> does two things:</p>
+
+    <div class="code-block"><pre>emit(event)
+    │
+    ├── append event to _history
+    │
+    └── for each queue in _subscribers:
+            queue.put_nowait(event)</pre></div>
+
+    <p>Each subscriber (WebSocket handler, logger, TutorBot relay, etc.) reads from its own independent queue. The capability produces once; every subscriber receives independently. This is the fan-out pattern.</p>
+
+    <h3><code>subscribe()</code> — History Replay Then Live</h3>
+
+    <div class="code-block"><pre># Simplified view of subscribe() behaviour
+async def subscribe(self, last_seq: int = -1):
+    # Phase 1: replay history
+    for event in self._history:
+        if event.seq &gt; last_seq:
+            yield event
+
+    # Phase 2: live delivery
+    queue = asyncio.Queue()
+    self._subscribers.append(queue)
+    while True:
+        event = await queue.get()
+        if event is None:          # None = sentinel sent by close()
+            break
+        yield event</pre></div>
+
+    <h3>Subscriber Queue Lifecycle</h3>
+    <ol>
+      <li><code>subscribe()</code> is called &rarr; a new <code>asyncio.Queue</code> is appended to <code>_subscribers</code>.</li>
+      <li>History events are yielded directly (no queue involved).</li>
+      <li>Live events arrive via <code>queue.get()</code>.</li>
+      <li>When <code>StreamBus.close()</code> is called (after DONE), it puts <code>None</code> into every queue.</li>
+      <li>Each subscriber receives <code>None</code>, exits the loop, and the queue is garbage-collected.</li>
+    </ol>
+
+    <div class="info-box">
+      If a subscriber disconnects mid-turn without sending <code>cancel_turn</code>, its queue fills up but does not block <code>emit()</code> because <code>put_nowait()</code> is used. Overflow raises <code>QueueFull</code> which is caught and logged.
+    </div>
+  </section>
+
+  <!-- 6. Session Persistence -->
+  <section id="session-persistence">
+    <h2>6. Session Persistence</h2>
+    <p>Source directory: <code>deeptutor/services/session/</code></p>
+
+    <h3>The Protocol Interface</h3>
+
+    <div class="code-block"><pre># deeptutor/services/session/protocol.py
+class SessionStoreProtocol:
+    async def get_session(self, session_id: str) -&gt; Session | None: ...
+    async def create_session(self, session_id: str, user_id: str) -&gt; Session: ...
+    async def append_message(self, session_id: str, role: str, content: str) -&gt; None: ...
+    async def get_history(self, session_id: str) -&gt; list[dict]: ...</pre></div>
+
+    <p><code>SessionStoreProtocol</code> is a duck-typed interface (no <code>ABC</code> inheritance required). Any class that implements these four methods is a valid store. This means you can swap SQLite for PocketBase, a remote Postgres, or a test in-memory store without changing <code>TurnRuntimeManager</code> or any capability code.</p>
+
+    <h3>SQLite Store — Default Backend</h3>
+    <p>Source: <code>deeptutor/services/session/sqlite_store.py</code></p>
+
+    <div class="code-block"><pre>File: data/chat_history.db
+
+Table: messages
+  session_id  TEXT         — which conversation
+  role        TEXT         — "user" or "assistant"
+  content     TEXT         — full message text
+  created_at  TIMESTAMP    — UTC timestamp</pre></div>
+
+    <p>The CLI and the Web UI use the same <code>sqlite_store.py</code>. There is no separate CLI store. If you chat from the CLI and then open the Web UI with the same <code>session_id</code>, you see the full history. This is intentional — CLI and Web share a single source of truth.</p>
+
+    <h3>PocketBase Store — Optional Sidecar</h3>
+    <p>Source: <code>deeptutor/services/session/pocketbase_store.py</code></p>
+
+    <div class="info-box">
+      <strong>WARNING: single-user ONLY.</strong> The PocketBase schema has no <code>role</code> field on the messages collection and no per-user access rules. All messages from all users are visible to all users. Do not use PocketBase as a session store in any multi-user deployment. It exists for solo developer setups where a local PocketBase sidecar is already running for other reasons.
+    </div>
+
+    <h3>Choosing a Backend</h3>
+    <p>Set <code>SESSION_STORE</code> in your environment:</p>
+
+    <div class="code-block"><pre>SESSION_STORE=sqlite        # default — always safe
+SESSION_STORE=pocketbase    # solo dev only — see warning above</pre></div>
+
+    <p><code>unified_session_manager.py</code> reads this variable at startup and instantiates the appropriate class. The rest of the system never imports the store directly.</p>
+  </section>
+
+  <!-- 7. TurnRuntimeManager -->
+  <section id="turn-runtime-manager">
+    <h2>7. TurnRuntimeManager</h2>
+    <p>Source: <code>deeptutor/services/session/turn_runtime.py</code></p>
+    <p><code>TurnRuntimeManager</code> is the coordinator that bridges the WebSocket message, the capability pipeline, and the session store. Its work happens in three phases.</p>
+
+    <div class="flowchart">
+      <div class="flow-node">WebSocket receives <code>start_turn</code></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">BEFORE TURN<br>1. Resolve session (create if needed)<br>2. Load chat history from SQLite<br>3. Build UnifiedContext<br>4. Create fresh StreamBus</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">DURING TURN<br><code>capability.run(context)</code> → AsyncIterator<br>for each StreamEvent: emit to StreamBus<br>if CONTENT: capture token</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">DONE emitted → AFTER TURN<br>save assistant content to SQLite<br>trigger memory auto-update<br>close StreamBus</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Turn complete — session persisted</div>
+    </div>
+
+    <div class="info-box">
+      On <code>asyncio.CancelledError</code>: <code>TurnRuntimeManager</code> catches the cancellation, saves any partial content that was accumulated, emits a final <code>STATUS</code> event with <code>content: "cancelled"</code>, and closes the <code>StreamBus</code>. Partial responses are never silently discarded.
+    </div>
+
+    <h3><code>_should_capture_assistant_content()</code></h3>
+    <p>Not every <code>StreamEvent</code> of type <code>CONTENT</code> should be saved. Tool call outputs, intermediate thinking tokens, and status messages must be filtered out. This private method returns <code>True</code> only when the event represents a final-answer token that belongs in the conversation history. The exact logic checks <code>event.metadata["capability"]</code> and <code>event.metadata.get("call_kind")</code> against an allowlist.</p>
+
+    <h3>Memory Auto-Update</h3>
+    <p>After saving the assistant turn, <code>TurnRuntimeManager</code> fires an async background task that re-reads the updated history and passes it to the memory service. This is what keeps the long-term memory current without blocking the next user message.</p>
+  </section>
+
+  <!-- 8. Full Data Flow -->
+  <section id="full-data-flow">
+    <h2>8. Full Data Flow — From Browser to SQLite</h2>
+
+    <div class="code-block"><pre>Browser
+  │  (WebSocket frame)
+  │  { type: "start_turn", session_id, message, capability, ... }
+  │
+  ▼
+WebSocket handler  (deeptutor/api/ws_handler.py)
+  │  dispatches by message["type"]
+  │
+  ▼
+TurnRuntimeManager.run_turn(payload)
+  │
+  ├── unified_session_manager: resolve / create session
+  ├── sqlite_store: load history → list[dict]
+  ├── context_builder: build UnifiedContext
+  │       └── attaches history, message, capability, KB, user_id, overrides
+  ├── StreamBus()  ← new instance per turn
+  │
+  ▼
+ChatOrchestrator.handle(context)
+  │
+  ▼
+capability.run(context) → AsyncIterator[StreamEvent]
+  │
+  ├── for each event:
+  │     StreamBus.emit(event)  → subscriber queues → WebSocket → Browser
+  │     if CONTENT: accumulate in assistant_buffer
+  │
+  ▼
+DONE event
+  │
+  ├── sqlite_store.append_message(session_id, "assistant", assistant_buffer)
+  ├── memory_service.update_async(session_id)
+  └── StreamBus.close()</pre></div>
+
+    <div class="info-box">
+      The user message is saved to SQLite inside <code>context_builder.py</code> <strong>before</strong> the capability runs, so even if the turn crashes the user's message is not lost.
+    </div>
+  </section>
+
+  <!-- 9. PocketBase Warning -->
+  <section id="pocketbase-warning">
+    <h2>9. PocketBase Warning — Full Detail</h2>
+    <p>The PocketBase store is mentioned in several config examples and in the README. It is easy to enable by accident. Understand exactly what it lacks before using it anywhere near real users.</p>
+
+    <table>
+      <thead>
+        <tr><th>Property</th><th>SQLite</th><th>PocketBase</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>role</code> field in messages</td><td>YES</td><td>NO — messages have no <code>user</code>/<code>assistant</code> label</td></tr>
+        <tr><td>Per-user access control</td><td>YES (path-based)</td><td>NO — all records globally readable</td></tr>
+        <tr><td>Multi-user safe</td><td>YES</td><td>NO</td></tr>
+        <tr><td>Requires sidecar process</td><td>NO</td><td>YES — PocketBase binary must be running</td></tr>
+        <tr><td>Suitable for production</td><td>YES</td><td>NO</td></tr>
+        <tr><td>Suitable for solo dev/demo</td><td>YES</td><td>YES (with caution)</td></tr>
+      </tbody>
+    </table>
+
+    <div class="info-box">
+      If you run DeepTutor with <code>SESSION_STORE=pocketbase</code> in a multi-user environment, every user can read every other user's chat history, and message roles will be missing, causing the history injection into LLM prompts to malfunction silently.
+    </div>
+  </section>
+
+  <!-- 10. Exercises -->
+  <section id="exercises">
+    <h2>10. Exercises</h2>
+
+    <div class="info-box">
+      <strong>Exercise 1 — Watch raw WebSocket frames in DevTools:</strong><br>
+      1. Open the Web UI in Chrome or Firefox.<br>
+      2. Open DevTools &rarr; Network &rarr; WS tab (Chrome) or Network &rarr; filter by WS (Firefox).<br>
+      3. Click the <code>ws</code> connection entry.<br>
+      4. Send a chat message.<br>
+      5. Watch the Frames panel. Identify: the outgoing <code>start_turn</code> frame, incoming <code>CONTENT</code> frames with incrementing <code>seq</code> values, and the final <code>DONE</code> frame.
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 2 — Disconnect mid-stream and reconnect:</strong><br>
+      1. Start a chat with a long response (ask "explain the history of calculus in detail").<br>
+      2. While tokens are still streaming, open DevTools &rarr; Application &rarr; Service Workers (or simply toggle airplane mode on your machine for 2 seconds).<br>
+      3. Re-enable the connection. Watch the browser reconnect.<br>
+      4. Confirm the response resumes from where it stopped rather than restarting.<br>
+      5. In the server logs, find the <code>subscribe_turn</code> log line and note the <code>last_seq</code> value.
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 3 — Cancel a <code>deep_research</code> turn:</strong><br>
+      1. Start a <code>deep_research</code> turn (a question that triggers web search + synthesis).<br>
+      2. Click "Stop" before it finishes.<br>
+      3. In <code>deeptutor/services/session/turn_runtime.py</code>, find the <code>except asyncio.CancelledError</code> block.<br>
+      4. Check SQLite (<code>data/chat_history.db</code>) with any SQLite viewer. Confirm that a partial assistant message was saved, not an empty one.
+    </div>
+  </section>
+
+  <!-- What's Next -->
+  <section id="whats-next">
+    <h2>What's Next</h2>
+    <p><strong>Phase 11</strong> — Multi-User Architecture: how <code>user_id</code> propagates through <code>UnifiedContext</code>, how the path resolver separates each user's knowledge bases and SQLite files, and what the role-based access layer checks before a capability runs.</p>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-09-memory-skills.html" class="nav-btn nav-btn-prev">&larr; Phase 09: Memory &amp; Skills</a>
+    <a href="phase-11-multi-user.html" class="nav-btn nav-btn-next">Phase 11: Multi-User &amp; Auth &rarr;</a>
+  </div>
+
+  <footer>
+    Phase 10 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

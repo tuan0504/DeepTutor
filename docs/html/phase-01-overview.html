@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 01 — What Is DeepTutor? | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item active">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<!-- ── Main content ── -->
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 01 · Beginner · ~2 hours</div>
+    <h1 class="hero-title">What Is DeepTutor?</h1>
+    <p class="hero-subtitle">Build a mental map before touching any code. Everything in this project makes sense once you understand the architecture from the top down.</p>
+  </div>
+
+  <!-- Section 1 -->
+  <section id="pitch">
+    <h2>1. The One-Line Pitch</h2>
+    <p>DeepTutor is an <strong>agent-native intelligent learning companion</strong> — it uses LLMs and RAG to answer questions about your own documents, teach new topics, and run multi-step reasoning tasks, all through a unified chat interface.</p>
+    <div class="info-box">
+      Think of it as <strong>"ChatGPT + your files + a customizable teaching agent"</strong> running fully on your own server.
+    </div>
+  </section>
+
+  <!-- Section 2 -->
+  <section id="why">
+    <h2>2. Why Does It Exist?</h2>
+    <p>Most LLM apps are chat wrappers. DeepTutor is designed around three problems they don't solve well:</p>
+    <table>
+      <thead>
+        <tr><th>Problem</th><th>DeepTutor's Answer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>LLMs hallucinate facts</td><td>RAG grounds answers in your documents</td></tr>
+        <tr><td>One-shot Q&amp;A is shallow</td><td>Multi-step Capabilities (deep solve, research, etc.)</td></tr>
+        <tr><td>Teaching style is fixed</td><td>Skills system lets you author a custom persona</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Section 3 -->
+  <section id="entry-points">
+    <h2>3. The Three Entry Points</h2>
+    <p>Users can interact with DeepTutor in three ways:</p>
+    <div class="code-block">
+      <pre>Web App (browser)  ──┐
+CLI (terminal)     ──┤──► Same backend, same features
+Python SDK         ──┘</pre>
+    </div>
+    <div class="info-box">
+      <strong>Key insight:</strong> Everything you learn about the backend applies equally to all three entry points. There is no "web-only" feature.
+    </div>
+  </section>
+
+  <!-- Section 4 -->
+  <section id="two-layer">
+    <h2>4. Two-Layer Plugin Architecture</h2>
+    <p>This is the most important mental model for the whole codebase. Return to it often.</p>
+    <div class="flowchart">
+      <div class="flow-node" style="background:var(--primary);color:#fff">Layer 2: Capabilities<br><small>Multi-step pipelines</small></div>
+      <div class="flow-arrow">↓ calls</div>
+      <div class="flow-node" style="background:var(--surface2)">Layer 1: Tools<br><small>Single LLM-callable functions</small></div>
+    </div>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Tools</div>
+        <div class="concept-desc">Atomic actions. The LLM decides when to call them. Each tool does exactly one thing (e.g. search the web, run code).</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Capabilities</div>
+        <div class="concept-desc">Workflows. A capability orchestrates tools across multiple thinking→acting steps (e.g. deep research pipeline).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5 -->
+  <section id="capabilities">
+    <h2>5. The 6 Built-In Capabilities</h2>
+    <p>All six share the same entry point: <code>ChatOrchestrator</code>.</p>
+    <table>
+      <thead>
+        <tr><th>Capability</th><th>What It Does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>chat</code></td><td>Standard conversational Q&amp;A with optional RAG</td></tr>
+        <tr><td><code>deep_question</code></td><td>Socratic decomposition of a complex question</td></tr>
+        <tr><td><code>deep_solve</code></td><td>Step-by-step problem solving with tool use</td></tr>
+        <tr><td><code>deep_research</code></td><td>Multi-source research with a final report</td></tr>
+        <tr><td><code>math_animator</code></td><td>Generates animated math visualizations</td></tr>
+        <tr><td><code>visualize</code></td><td>Produces SVG / ChartJS / Mermaid / HTML diagrams</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Section 6 -->
+  <section id="tools">
+    <h2>6. The 6 Built-In Tools</h2>
+    <table>
+      <thead>
+        <tr><th>Tool</th><th>What It Does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>rag_tool</code></td><td>Retrieves passages from your Knowledge Base</td></tr>
+        <tr><td><code>web_search</code></td><td>Searches the web (Tavily / SearXNG / Exa / etc.)</td></tr>
+        <tr><td><code>code_executor</code></td><td>Runs Python code in a sandbox</td></tr>
+        <tr><td><code>reason</code></td><td>Forces the LLM to think step-by-step</td></tr>
+        <tr><td><code>brainstorm</code></td><td>Generates structured idea lists</td></tr>
+        <tr><td><code>paper_search</code></td><td>Searches academic papers (Semantic Scholar, etc.)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Section 7 -->
+  <section id="data-flow">
+    <h2>7. Data Flow: One Chat Turn</h2>
+    <div class="code-block">
+      <pre>User message
+    │
+    ▼
+ChatOrchestrator  ── picks capability ──►  Capability
+                                               │
+                                    ┌──────────┘
+                                    │  Agentic loop:
+                                    │  think → act → observe → respond
+                                    │           │
+                                    │      calls Tools
+                                    │           │
+                                    │     (rag_tool, web_search…)
+                                    └──────────►│
+                                               response
+                                                │
+                                    StreamBus (async fan-out)
+                                                │
+                                    WebSocket → Browser</pre>
+    </div>
+    <div class="info-box">
+      <strong>StreamBus</strong> is the async event bus that sends partial results to the browser in real time. It uses sequence numbers so the browser can reconnect and resume without missing tokens.
+    </div>
+  </section>
+
+  <!-- Section 8 -->
+  <section id="tech-stack">
+    <h2>8. What Powers It</h2>
+    <table>
+      <thead>
+        <tr><th>Layer</th><th>Technology</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>LLM providers</td><td>OpenAI, Anthropic, Ollama, DeepSeek, Gemini, Azure + 25 more</td></tr>
+        <tr><td>Embeddings</td><td>OpenAI, Cohere, Jina, Ollama, DashScope, SiliconFlow + custom</td></tr>
+        <tr><td>Vector store</td><td>LlamaIndex (local), versioned KB indexes</td></tr>
+        <tr><td>Database</td><td>SQLite (default) or PostgreSQL</td></tr>
+        <tr><td>Web server</td><td>FastAPI + uvicorn</td></tr>
+        <tr><td>Frontend</td><td>Next.js (React)</td></tr>
+        <tr><td>Realtime</td><td>WebSocket — unified <code>/api/v1/ws</code> endpoint</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Section 9 -->
+  <section id="numbers">
+    <h2>9. Key Numbers (v1.3.10)</h2>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">~200,000 lines</div>
+        <div class="concept-desc">Python + TypeScript</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">20,000+ stars</div>
+        <div class="concept-desc">GitHub — active community</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">30+ providers</div>
+        <div class="concept-desc">LLM bindings</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Apache 2.0</div>
+        <div class="concept-desc">Free for commercial use</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 10 -->
+  <section id="exercises">
+    <h2>10. Exercises</h2>
+    <div class="info-box">
+      <strong>Exercise 1 — Draw from memory:</strong> Reproduce the two-layer diagram (Capabilities → Tools) without looking. Label all 6 capabilities and 6 tools.
+    </div>
+    <div class="info-box">
+      <strong>Exercise 2 — Predict the path:</strong> For each query below, which capability would handle it?
+      <ul style="margin-top:8px;padding-left:20px">
+        <li>"Explain recursion to me step by step" → ?</li>
+        <li>"Search recent papers on RAG + reasoning" → ?</li>
+        <li>"Make a bar chart of GDP by country" → ?</li>
+      </ul>
+    </div>
+    <div class="info-box">
+      <strong>Exercise 3 — Map your questions:</strong> What do you still not understand after reading this? Write them down — they are your reading guide for the next 13 phases.
+    </div>
+  </section>
+
+  <!-- Navigation -->
+  <div class="page-nav">
+    <span></span>
+    <a href="phase-02-install.html" class="nav-btn nav-btn-next">Phase 02: Install &amp; First Run →</a>
+  </div>
+
+  <footer>
+    Phase 01 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

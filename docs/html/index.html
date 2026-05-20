@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepTutor Learning Docs — Option 4 Beginner→Senior</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Option 4 · Beginner → Senior · 14 Phases · ~27 days</div>
+    <h1 class="hero-title">DeepTutor Learning Docs</h1>
+    <p class="hero-subtitle">A structured learning path through the DeepTutor codebase — from zero knowledge to senior-level architectural judgment. Each phase builds on the last.</p>
+  </div>
+
+  <!-- What is this -->
+  <section id="about">
+    <h2>About This Guide</h2>
+    <p>DeepTutor is an <strong>agent-native intelligent learning companion</strong> — ~200,000 lines of Python + TypeScript, 20,000+ GitHub stars, Apache 2.0. This guide walks you through the entire system in 14 phases, ordered by concept dependency (not file order), with exercises at every step.</p>
+    <div class="info-box">
+      <strong>How to use:</strong> Read each phase in order. Do the exercises — they are the most important part. Come back to earlier phases when later ones reference them.
+    </div>
+    <div class="info-box">
+      <strong>Time estimate:</strong> ~2–4 hours per phase. The full path takes roughly 27 days at 1–2 phases per day.
+    </div>
+  </section>
+
+  <!-- Beginner tier -->
+  <section id="beginner">
+    <h2>Beginner — Core Mental Models</h2>
+    <p>Build the architectural map before touching any code. By Phase 05 you will understand how every user message becomes an answer.</p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Phase</th><th>Key Concept</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>01</td>
+          <td><a href="phase-01-overview.html">What Is DeepTutor?</a></td>
+          <td>Big picture, two-layer architecture, 6 capabilities, 6 tools</td>
+          <td>~2h</td>
+        </tr>
+        <tr>
+          <td>02</td>
+          <td><a href="phase-02-install.html">Install &amp; First Run</a></td>
+          <td>Local Python setup, .env config, watching the logs during first chat</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>03</td>
+          <td><a href="phase-03-chat-rag.html">Chat + RAG</a></td>
+          <td>UnifiedContext, ChatOrchestrator, agentic loop, RAG pipeline, StreamBus</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>04</td>
+          <td><a href="phase-04-tools.html">Tools Layer</a></td>
+          <td>BaseTool, ToolDefinition, ToolRegistry, writing a custom tool</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>05</td>
+          <td><a href="phase-05-capabilities.html">Capabilities Layer</a></td>
+          <td>BaseCapability, all 6 capabilities, agents.yaml, writing a custom capability</td>
+          <td>~4h</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Intermediate tier -->
+  <section id="intermediate">
+    <h2>Intermediate — Internal Systems</h2>
+    <p>Go deeper into the systems that make DeepTutor configurable, extensible, and production-ready.</p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Phase</th><th>Key Concept</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>06</td>
+          <td><a href="phase-06-prompt-yaml.html">Prompt YAML</a></td>
+          <td>Externalized prompts, bilingual en/zh, editing behavior without Python changes</td>
+          <td>~2h</td>
+        </tr>
+        <tr>
+          <td>07</td>
+          <td><a href="phase-07-kb-embeddings.html">Knowledge Base &amp; Embeddings</a></td>
+          <td>Versioned KB indexes, embedding providers, EMBEDDING_HOST full URL, reindex</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>08</td>
+          <td><a href="phase-08-book-engine.html">Book Engine</a></td>
+          <td>5-stage pipeline, 14 block types, parallel compilation, WebSocket fan-out</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>09</td>
+          <td><a href="phase-09-memory-skills.html">Memory &amp; Skills</a></td>
+          <td>SUMMARY.md + PROFILE.md, SKILL.md format, Space Hub, tags</td>
+          <td>~2h</td>
+        </tr>
+        <tr>
+          <td>10</td>
+          <td><a href="phase-10-websocket.html">WebSocket &amp; Sessions</a></td>
+          <td>Unified WS endpoint, StreamEvent seq, reconnect resume, TurnRuntimeManager</td>
+          <td>~3h</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Senior tier -->
+  <section id="senior">
+    <h2>Senior — Deployment, Operations &amp; Judgment</h2>
+    <p>Production deployments, failure modes, TutorBot channels, and the architectural judgment that separates senior engineers from intermediate ones.</p>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Phase</th><th>Key Concept</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>11</td>
+          <td><a href="phase-11-multi-user.html">Multi-User &amp; Auth</a></td>
+          <td>AUTH_ENABLED, CORS rules, per-user workspace isolation, grants, audit logging</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>12</td>
+          <td><a href="phase-12-tutorbot.html">TutorBot &amp; Channels</a></td>
+          <td>Nanobot agents, 8 channels, per-bot workspace, Matrix E2EE split, MCP</td>
+          <td>~3h</td>
+        </tr>
+        <tr>
+          <td>13</td>
+          <td><a href="phase-13-failure-modes.html">Failure Modes &amp; Debug</a></td>
+          <td>10 failure patterns, debugging tools, no-mocks testing, deliberate breakage</td>
+          <td>~4h</td>
+        </tr>
+        <tr>
+          <td>14</td>
+          <td><a href="phase-14-design-judgment.html">Design Judgment</a></td>
+          <td>10 architectural decisions, extension points, performance model, graduation checklist</td>
+          <td>~4h</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Quick reference -->
+  <section id="quick-ref">
+    <h2>Quick Reference</h2>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Two-Layer Architecture</div>
+        <div class="concept-desc">Layer 1: Tools (atomic, LLM-callable). Layer 2: Capabilities (multi-step pipelines). Everything flows through this split.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">6 Capabilities</div>
+        <div class="concept-desc">chat, deep_question, deep_solve, deep_research, math_animator, visualize — all share ChatOrchestrator as entry point.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">6 Tools</div>
+        <div class="concept-desc">rag_tool, web_search, code_executor, reason, brainstorm, paper_search — thin wrappers over services/.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">UnifiedContext</div>
+        <div class="concept-desc">Single dataclass passed to every tool and capability. No parameter soup. Adding a field propagates everywhere.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">StreamBus + seq</div>
+        <div class="concept-desc">Async fan-out with sequence numbers. Browser reconnects using last seq — zero token loss on network drop.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Versioned KB Indexes</div>
+        <div class="concept-desc">Switch embedding models → new version created, old preserved. No matching version → needs_reindex signal.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Start -->
+  <div class="page-nav">
+    <span></span>
+    <a href="phase-01-overview.html" class="nav-btn nav-btn-next">Start Phase 01 →</a>
+  </div>
+
+  <footer>
+    DeepTutor Learning Docs · Option 4 Beginner→Senior Plan · 14 Phases
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

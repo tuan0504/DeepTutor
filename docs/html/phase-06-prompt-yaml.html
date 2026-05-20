@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 06 — Prompt YAML · DeepTutor Docs</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     SIDEBAR
+═══════════════════════════════════════════ -->
+<aside>
+  <div class="sidebar-header">
+    <div class="logo">
+      <div class="logo-icon">🤖</div>
+      <div>
+        <h2>DeepTutor Docs</h2>
+        <p>Option 4 · Beginner→Senior</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Beginner</div>
+    <a class="nav-item" href="phase-01-overview.html">01 What Is DeepTutor?</a>
+    <a class="nav-item" href="phase-02-install.html">02 Install &amp; First Run</a>
+    <a class="nav-item" href="phase-03-chat-rag.html">03 Chat + RAG</a>
+    <a class="nav-item" href="phase-04-tools.html">04 Tools Layer</a>
+    <a class="nav-item" href="phase-05-capabilities.html">05 Capabilities Layer</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Intermediate</div>
+    <a class="nav-item active" href="phase-06-prompt-yaml.html">06 Prompt YAML</a>
+    <a class="nav-item" href="phase-07-kb-embeddings.html">07 Knowledge Base &amp; Embeddings</a>
+    <a class="nav-item" href="phase-08-book-engine.html">08 Book Engine</a>
+    <a class="nav-item" href="phase-09-memory-skills.html">09 Memory &amp; Skills</a>
+    <a class="nav-item" href="phase-10-websocket.html">10 WebSocket &amp; Sessions</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Senior</div>
+    <a class="nav-item" href="phase-11-multi-user.html">11 Multi-User &amp; Auth</a>
+    <a class="nav-item" href="phase-12-tutorbot.html">12 TutorBot &amp; Channels</a>
+    <a class="nav-item" href="phase-13-failure-modes.html">13 Failure Modes &amp; Debug</a>
+    <a class="nav-item" href="phase-14-design-judgment.html">14 Design Judgment</a>
+  </div>
+</aside>
+
+<!-- ══════════════════════════════════════════
+     MAIN
+═══════════════════════════════════════════ -->
+<main>
+
+  <!-- ── Hero ── -->
+  <div class="hero">
+    <div class="hero-tag">Phase 06 · Intermediate · ~2 hours</div>
+    <h1>Prompt YAML: Externalizing Every LLM Prompt</h1>
+    <div class="hero-meta">
+      <div class="hero-meta-item"><span class="dot"></span> Difficulty: Intermediate</div>
+      <div class="hero-meta-item"><span class="dot"></span> Time: ~2 hours</div>
+      <div class="hero-meta-item"><span class="dot"></span> Goal: Understand how DeepTutor separates all LLM prompt text from Python code using YAML files, how variable substitution works, and how to edit or add prompts without touching source.</div>
+    </div>
+  </div>
+
+  <!-- ── Section 1 ── -->
+  <section id="why-externalized">
+    <div class="section-header">
+      <div class="section-number">1</div>
+      <h2>Why Prompts Are Externalized</h2>
+    </div>
+
+    <p>In most LLM applications, prompt strings live inside the Python (or TypeScript) that calls the model. That approach works at first, but breaks down quickly:</p>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Problems with Hardcoded Prompts</div>
+      <ul>
+        <li>Changing a single word in a prompt requires a code deploy.</li>
+        <li>Prompt engineers who do not write Python cannot edit prompts safely.</li>
+        <li>Running the same agent in English and Chinese means duplicating Python files.</li>
+        <li>A/B testing two phrasings of the same prompt is hard to manage in version control.</li>
+      </ul>
+    </div>
+
+    <p>DeepTutor v1.3.0 introduced a <strong>Phase 2 migration</strong> that moved every prompt string out of Python and into YAML files. The rule is now absolute:</p>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Absolute Rule</div>
+      <p><strong>No prompt strings are hardcoded in Python. Every prompt lives in a YAML file.</strong></p>
+    </div>
+
+    <p>The benefit is a clean split of concerns:</p>
+
+    <div class="code-block">
+      <pre>What the agent DOES  →  Python (logic, flow, tool calls)
+What the agent SAYS  →  YAML  (system prompt, user template)</pre>
+    </div>
+
+    <p>If you want the <code>chat</code> agent to be more concise, you edit one YAML file. If you want to add Mandarin support to the <code>visualize</code> agent, you add one YAML folder. No Python changes in either case.</p>
+  </section>
+
+  <!-- ── Section 2 ── -->
+  <section id="yaml-structure">
+    <div class="section-header">
+      <div class="section-number">2</div>
+      <h2>YAML File Structure</h2>
+    </div>
+
+    <p>Every prompt YAML has at minimum two keys. Some have additional optional keys.</p>
+
+    <h3>Minimum Required Structure</h3>
+
+    <div class="code-block">
+      <pre>system: |
+  You are a helpful assistant. You receive a user question and a conversation
+  history. Answer clearly and concisely.
+
+user_template: |
+  User message:
+  {user_input}
+
+  Conversation history:
+  {history_context}</pre>
+    </div>
+
+    <h3>Key Definitions</h3>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>Required</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>system</code></td>
+            <td><span class="yes-tag">Yes</span></td>
+            <td>The system prompt. Sent as the <code>system</code> role to the LLM. Defines the agent's persona, goals, and output format.</td>
+          </tr>
+          <tr>
+            <td><code>user_template</code></td>
+            <td><span class="yes-tag">Yes</span></td>
+            <td>The user-turn template. Contains <code>{variable}</code> placeholders that are filled in at call time.</td>
+          </tr>
+          <tr>
+            <td><code>system_fixed</code></td>
+            <td><span class="no-tag">No</span></td>
+            <td>An alternate system prompt used when the agent is in a constrained / "fixed" mode (e.g. strict JSON-only output).</td>
+          </tr>
+          <tr>
+            <td><code>user_template_fixed</code></td>
+            <td><span class="no-tag">No</span></td>
+            <td>An alternate user template used in constrained mode.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Real-World Example (visualize capability)</h3>
+
+    <div class="code-block">
+      <pre># deeptutor/agents/visualize/prompts/en/analysis_agent.yaml
+
+system: |
+  You are a visualization analyst. Given a user request and conversation history,
+  decide the best rendering approach and produce a structured analysis.
+  Always respond with valid JSON only — no markdown, no explanation outside the JSON.
+
+user_template: |
+  User request:
+  {user_input}
+
+  Conversation history:
+  {history_context}
+
+  Return JSON:
+  {{
+    "render_type": "svg" or "chartjs" or "mermaid" or "html",
+    "complexity": "simple" or "complex",
+    "key_elements": ["element1", "element2"],
+    "suggested_title": "A short title for this visualization"
+  }}</pre>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Escaping Literal Braces</div>
+      <p>Note the doubled braces <code>{{</code> and <code>}}</code> in the JSON example. Because Python's <code>str.format()</code> uses single braces for substitution, literal brace characters in the template must be escaped by doubling them.</p>
+    </div>
+  </section>
+
+  <!-- ── Section 3 ── -->
+  <section id="directory-layout">
+    <div class="section-header">
+      <div class="section-number">3</div>
+      <h2>Directory Layout</h2>
+    </div>
+
+    <p>Prompt YAML files are organized by capability, then by language. The full tree looks like this:</p>
+
+    <div class="code-block">
+      <pre>deeptutor/
+├── agents.yaml                           ← token budgets per stage (not prompts)
+│
+├── agents/
+│   ├── chat/
+│   │   └── prompts/
+│   │       ├── en/
+│   │       │   └── chat_agent.yaml
+│   │       └── zh/
+│   │           └── chat_agent.yaml
+│   │
+│   ├── deep_question/
+│   │   └── prompts/
+│   │       ├── en/
+│   │       │   ├── decompose_agent.yaml
+│   │       │   └── synthesize_agent.yaml
+│   │       └── zh/
+│   │           ├── decompose_agent.yaml
+│   │           └── synthesize_agent.yaml
+│   │
+│   ├── deep_solve/
+│   │   └── prompts/
+│   │       ├── en/
+│   │       │   ├── planning_agent.yaml
+│   │       │   └── solution_agent.yaml
+│   │       └── zh/
+│   │           ├── planning_agent.yaml
+│   │           └── solution_agent.yaml
+│   │
+│   ├── deep_research/
+│   │   └── prompts/
+│   │       ├── en/
+│   │       │   ├── query_agent.yaml
+│   │       │   └── report_agent.yaml
+│   │       └── zh/
+│   │           ├── query_agent.yaml
+│   │           └── report_agent.yaml
+│   │
+│   ├── math_animator/
+│   │   └── prompts/
+│   │       ├── en/
+│   │       │   └── animator_agent.yaml
+│   │       └── zh/
+│   │           └── animator_agent.yaml
+│   │
+│   └── visualize/
+│       └── prompts/
+│           ├── en/
+│           │   ├── analysis_agent.yaml
+│           │   └── render_agent.yaml
+│           └── zh/
+│               ├── analysis_agent.yaml
+│               └── render_agent.yaml
+│
+├── book/
+│   └── prompts/
+│       ├── en/
+│       │   └── ...
+│       └── zh/
+│           └── ...
+│
+└── co_writer/
+    └── prompts/
+        ├── en/
+        │   └── ...
+        └── zh/
+            └── ...</pre>
+    </div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Pattern to Remember</div>
+      <p><code>deeptutor/agents/&lt;capability&gt;/prompts/&lt;lang&gt;/&lt;agent&gt;.yaml</code></p>
+    </div>
+
+    <p>A multi-step capability like <code>deep_question</code> has multiple YAML files — one per internal agent (decompose, synthesize). A simple capability like <code>chat</code> has a single YAML file per language.</p>
+  </section>
+
+  <!-- ── Section 4 ── -->
+  <section id="variable-substitution">
+    <div class="section-header">
+      <div class="section-number">4</div>
+      <h2>How Variable Substitution Works</h2>
+    </div>
+
+    <p>Variables in <code>user_template</code> are filled in at call time by the prompt loader. The mechanism uses Python's <code>str.format_map()</code> (which behaves like Jinja2's simple <code>{{ variable }}</code> style, but with single braces).</p>
+
+    <h3>Substitution Flow</h3>
+
+    <div class="flowchart">
+      <div class="flow-node" style="background:var(--primary);color:#fff">YAML file on disk</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Prompt loader: load_prompt("visualize", "en", "analysis_agent")</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">.fill(user_input=msg, history_context=hist)</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">LLM call: messages=[{role:"system", content:…}, {role:"user", content:&lt;filled template&gt;}]</div>
+    </div>
+
+    <h3>What the Loader Does</h3>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Step 1 — Startup</div>
+        <div class="concept-desc">Reads every YAML file into memory and stores the raw template strings indexed by <code>(capability, lang, agent_name)</code>.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Step 2 — Call Time</div>
+        <div class="concept-desc">The capability calls <code>prompt_loader.fill(...)</code> with the runtime values.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Step 3 — Substitution</div>
+        <div class="concept-desc">The loader calls <code>template.format_map(variables)</code> and returns the filled string.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Step 4 — LLM Call</div>
+        <div class="concept-desc">The filled string is passed to the LLM as the user message.</div>
+      </div>
+    </div>
+
+    <h3>Example: fill call</h3>
+
+    <div class="code-block">
+      <pre># Inside deeptutor/capabilities/visualize.py (simplified)
+user_msg = prompt_loader.fill(
+    capability="visualize",
+    lang=context.lang,           # "en" or "zh"
+    agent="analysis_agent",
+    user_input=context.message,
+    history_context=context.history_text(),
+)</pre>
+    </div>
+
+    <p>The <code>{user_input}</code> and <code>{history_context}</code> placeholders in the YAML are replaced with the actual values before the LLM ever sees them.</p>
+
+    <h3>Common Variables Across Agents</h3>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Variable</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>{user_input}</code></td>
+            <td>The user's raw message for this turn</td>
+          </tr>
+          <tr>
+            <td><code>{history_context}</code></td>
+            <td>Formatted conversation history (last N turns)</td>
+          </tr>
+          <tr>
+            <td><code>{tool_results}</code></td>
+            <td>Serialized tool outputs from ACTING stage</td>
+          </tr>
+          <tr>
+            <td><code>{partial_answer}</code></td>
+            <td>Draft answer accumulated so far</td>
+          </tr>
+          <tr>
+            <td><code>{sub_questions}</code></td>
+            <td>JSON list of decomposed sub-questions (deep_question)</td>
+          </tr>
+          <tr>
+            <td><code>{document_context}</code></td>
+            <td>Retrieved document chunks from RAG</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── Section 5 ── -->
+  <section id="bilingual-support">
+    <div class="section-header">
+      <div class="section-number">5</div>
+      <h2>Bilingual Support — en vs zh Folder Selection</h2>
+    </div>
+
+    <p>Every YAML file exists in both an <code>en/</code> and a <code>zh/</code> folder. The language is selected at runtime based on the user's locale, which is stored in <code>UnifiedContext</code>:</p>
+
+    <div class="code-block">
+      <pre># Inside any capability (simplified)
+lang = context.lang   # "en" or "zh" — set from user session locale
+prompt = prompt_loader.fill(
+    capability="chat",
+    lang=lang,          # selects the folder
+    agent="chat_agent",
+    user_input=context.message,
+    history_context=context.history_text(),
+)</pre>
+    </div>
+
+    <h3>How Locale Is Resolved</h3>
+
+    <div class="flowchart">
+      <div class="flow-node" style="background:var(--primary);color:#fff">HTTP request arrives</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Session layer reads Accept-Language header (or user profile setting)</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Resolves to "en" or "zh" — fallback: "en" if unrecognized</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Stored in UnifiedContext.lang</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Every prompt_loader.fill() call uses context.lang</div>
+    </div>
+
+    <p>The Python capability code is <strong>identical</strong> for both languages. Only the YAML files differ. This means:</p>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Bug in the logic?</div>
+        <div class="concept-desc">Fix the Python once — the fix applies to both English and Chinese with no duplication.</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Phrasing off in Chinese?</div>
+        <div class="concept-desc">Fix the <code>zh/</code> YAML without touching Python or the English prompt.</div>
+      </div>
+    </div>
+
+    <h3>Adding a Third Language (stub approach)</h3>
+
+    <p>To add French support:</p>
+
+    <div class="info-box when">
+      <div class="info-box-title">Steps — No Python Changes Needed</div>
+      <ul>
+        <li>Create the <code>fr/</code> directory under each <code>prompts/</code> folder you need.</li>
+        <li>Copy the English YAML files as starting points.</li>
+        <li>Translate the content.</li>
+        <li>Update the locale resolver to recognize <code>"fr"</code> (and not fall back to <code>"en"</code>).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── Section 6 ── -->
+  <section id="agents-yaml">
+    <div class="section-header">
+      <div class="section-number">6</div>
+      <h2>agents.yaml — Token Budgets vs Prompt Content</h2>
+    </div>
+
+    <p>There are two YAML files that control agent behavior. They do very different things:</p>
+
+    <h3>agents.yaml (repo root)</h3>
+
+    <p>Controls <strong>how much</strong> the LLM is allowed to generate at each stage.</p>
+
+    <div class="code-block">
+      <pre># agents.yaml
+capabilities:
+
+  chat:
+    thinking_tokens: 512
+    acting_tokens: 1024
+    responding_tokens: 2048
+
+  deep_question:
+    thinking_tokens: 1024
+    acting_tokens: 2048
+    responding_tokens: 4096
+
+  visualize:
+    thinking_tokens: 512
+    acting_tokens: 2048
+    responding_tokens: 2048</pre>
+    </div>
+
+    <h3>Prompt YAML Files (per-capability, per-language)</h3>
+
+    <p>Control <strong>what</strong> the LLM is instructed to do and what format the inputs take.</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>agents.yaml</th>
+            <th>Prompt YAMLs</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Token budget</td>
+            <td>System prompt wording</td>
+          </tr>
+          <tr>
+            <td>Max output length</td>
+            <td>User template format</td>
+          </tr>
+          <tr>
+            <td>Per-stage limits</td>
+            <td>Output format instructions (JSON schema, etc.)</td>
+          </tr>
+          <tr>
+            <td>(no text at all)</td>
+            <td>Examples / few-shot demonstrations</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Decision Guide</h3>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>You want to…</th>
+            <th>Edit…</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Make the <code>deep_research</code> report longer</td>
+            <td><code>agents.yaml</code> → increase <code>responding_tokens</code></td>
+          </tr>
+          <tr>
+            <td>Change the <code>visualize</code> agent's JSON output schema</td>
+            <td><code>deeptutor/agents/visualize/prompts/en/analysis_agent.yaml</code></td>
+          </tr>
+          <tr>
+            <td>Make all agents reply in a more formal tone</td>
+            <td>Each <code>system</code> field in relevant prompt YAMLs</td>
+          </tr>
+          <tr>
+            <td>Stop the <code>chat</code> agent from running out of budget</td>
+            <td><code>agents.yaml</code> → increase <code>chat.acting_tokens</code></td>
+          </tr>
+          <tr>
+            <td>Add a few-shot example to <code>deep_solve</code></td>
+            <td>The <code>user_template</code> in <code>deep_solve/prompts/en/planning_agent.yaml</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── Section 7 ── -->
+  <section id="edit-prompt">
+    <div class="section-header">
+      <div class="section-number">7</div>
+      <h2>How to Edit a Prompt and See the Effect</h2>
+    </div>
+
+    <p>This is the practical workflow for changing agent behavior via YAML.</p>
+
+    <h3>Workflow</h3>
+
+    <div class="flowchart">
+      <div class="flow-node" style="background:var(--primary);color:#fff">1. Identify the capability and agent to change</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">2. Open the correct YAML file: deeptutor/agents/&lt;capability&gt;/prompts/&lt;lang&gt;/&lt;agent&gt;.yaml</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">3. Edit the system or user_template section</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">4. Restart the server (or hot-reload if implemented)</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">5. Send a test message and observe the new behavior</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">6. If satisfied: commit the YAML. If not: iterate on step 3</div>
+    </div>
+
+    <h3>Example: Making the visualize Agent Prefer Mermaid Diagrams</h3>
+
+    <p>Open <code>deeptutor/agents/visualize/prompts/en/analysis_agent.yaml</code>. Find this line in the <code>system</code> prompt:</p>
+
+    <div class="code-block">
+      <pre>system: |
+  You are a visualization analyst. Given a user request and conversation history,
+  decide the best rendering approach and produce a structured analysis.</pre>
+    </div>
+
+    <p>Change it to:</p>
+
+    <div class="code-block">
+      <pre>system: |
+  You are a visualization analyst. Given a user request and conversation history,
+  decide the best rendering approach and produce a structured analysis.
+  Prefer Mermaid diagrams over SVG unless the user explicitly requests vector output,
+  because Mermaid is easier to edit and version-control.</pre>
+    </div>
+
+    <p>Restart the server. Ask "draw a flowchart of the login process." The agent should now default to <code>mermaid</code> as the render type.</p>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Key Rule: No Python Changes Needed</div>
+      <p>The capability Python file (<code>visualize.py</code>) did not change. The orchestrator did not change. The registry did not change. Only the YAML changed. This is the entire point of the externalization.</p>
+    </div>
+  </section>
+
+  <!-- ── Section 8 ── -->
+  <section id="add-custom-prompt">
+    <div class="section-header">
+      <div class="section-number">8</div>
+      <h2>How to Add a Prompt for a New Custom Agent</h2>
+    </div>
+
+    <p>If you followed Phase 05 and created a custom capability, here is how to add its prompt YAML.</p>
+
+    <h3>Step 1 — Create the Directory</h3>
+
+    <div class="code-block">
+      <pre>deeptutor/agents/my_capability/prompts/en/
+deeptutor/agents/my_capability/prompts/zh/</pre>
+    </div>
+
+    <h3>Step 2 — Write the YAML</h3>
+
+    <div class="code-block">
+      <pre># deeptutor/agents/my_capability/prompts/en/my_agent.yaml
+
+system: |
+  You are a specialized assistant for [describe purpose here].
+  Always respond in [format].
+
+user_template: |
+  User request:
+  {user_input}
+
+  Previous conversation:
+  {history_context}
+
+  [Add any additional context variables your capability passes]
+  {tool_results}</pre>
+    </div>
+
+    <h3>Step 3 — Load It in Your Capability</h3>
+
+    <div class="code-block">
+      <pre># deeptutor/capabilities/my_capability.py
+
+class MyCapability(BaseCapability):
+
+    async def run(self, context: UnifiedContext) -> AsyncIterator[StreamEvent]:
+        ...
+        # Fill the prompt at call time
+        user_msg = prompt_loader.fill(
+            capability="my_capability",
+            lang=context.lang,
+            agent="my_agent",
+            user_input=context.message,
+            history_context=context.history_text(),
+            tool_results=json.dumps(tool_outputs),
+        )
+
+        # Pass to LLM
+        response = await llm_client.complete(
+            system=prompt_loader.system("my_capability", context.lang, "my_agent"),
+            user=user_msg,
+        )</pre>
+    </div>
+
+    <h3>Step 4 — Add a Chinese Translation</h3>
+
+    <p>Copy <code>en/my_agent.yaml</code> to <code>zh/my_agent.yaml</code> and translate the <code>system</code> and <code>user_template</code> text. The <code>{variable}</code> placeholders stay exactly the same — only the surrounding natural-language text is translated.</p>
+
+    <h3>Step 5 — Add Token Budgets to agents.yaml</h3>
+
+    <div class="code-block">
+      <pre>capabilities:
+  my_capability:
+    thinking_tokens: 512
+    acting_tokens: 1024
+    responding_tokens: 2048</pre>
+    </div>
+  </section>
+
+  <!-- ── Section 9 ── -->
+  <section id="exercises">
+    <div class="section-header">
+      <div class="section-number">9</div>
+      <h2>Exercises</h2>
+    </div>
+
+    <h3>Exercise 1 — Find the chat Capability's System Prompt</h3>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Task</div>
+      <p>Locate the English system prompt for the <code>chat</code> capability.</p>
+    </div>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Steps</div>
+        <div class="concept-desc">
+          1. Navigate to <code>deeptutor/agents/chat/prompts/en/</code>.<br>
+          2. Open <code>chat_agent.yaml</code>.<br>
+          3. Read the <code>system</code> field. What is the agent told about its role?<br>
+          4. Open <code>deeptutor/agents/chat/prompts/zh/chat_agent.yaml</code>. Compare the structure. Are the variable names the same? (They must be.)
+        </div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">What to Confirm</div>
+        <div class="concept-desc">Both files have identical <code>{variable}</code> placeholders. Only the surrounding text differs.</div>
+      </div>
+    </div>
+
+    <h3>Exercise 2 — Edit the visualize analysis_agent System Prompt</h3>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Task</div>
+      <p>Add an instruction to the <code>visualize</code> analysis agent telling it to prefer <code>chartjs</code> for any request containing numerical data.</p>
+    </div>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Steps</div>
+        <div class="concept-desc">
+          1. Open <code>deeptutor/agents/visualize/prompts/en/analysis_agent.yaml</code>.<br>
+          2. Append to the <code>system</code> field: <code>"When the user's request involves numerical data (percentages, counts, measurements), prefer render_type: chartjs over other options."</code><br>
+          3. Restart the server.<br>
+          4. Send the message: "Show the distribution of students across 5 grade levels: 120, 145, 133, 98, 111."<br>
+          5. Confirm the <code>render_type</code> in the response is <code>chartjs</code>.
+        </div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">What to Observe</div>
+        <div class="concept-desc">The response JSON now says <code>"render_type": "chartjs"</code> instead of whatever it chose before.</div>
+      </div>
+    </div>
+
+    <h3>Exercise 3 — Add a New Language Stub (French)</h3>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Task</div>
+      <p>Create a minimal French prompt stub for the <code>chat</code> capability without changing any Python.</p>
+    </div>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Steps</div>
+        <div class="concept-desc">
+          1. Create directory <code>deeptutor/agents/chat/prompts/fr/</code>.<br>
+          2. Copy <code>en/chat_agent.yaml</code> to <code>fr/chat_agent.yaml</code>.<br>
+          3. Change the <code>system</code> field to French.<br>
+          4. Keep all <code>{variable}</code> placeholders identical.<br>
+          5. In the locale resolver, add <code>"fr"</code> as a recognized locale.<br>
+          6. Test by setting <code>Accept-Language: fr</code> in a request.
+        </div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">What to Confirm</div>
+        <div class="concept-desc">The agent responds in French without any capability Python changes.</div>
+      </div>
+    </div>
+
+    <div class="code-block">
+      <pre>system: |
+  Tu es un assistant pédagogique. Tu reçois une question et un historique de conversation.
+  Réponds clairement et de façon concise en français.</pre>
+    </div>
+  </section>
+
+  <!-- ── Section 10 ── -->
+  <section id="summary">
+    <div class="section-header">
+      <div class="section-number">10</div>
+      <h2>Summary Table</h2>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Concept</th>
+            <th>Location</th>
+            <th>Changed How Often</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Prompt system text</td>
+            <td><code>deeptutor/agents/&lt;cap&gt;/prompts/&lt;lang&gt;/&lt;agent&gt;.yaml</code> → <code>system</code></td>
+            <td>Frequently — prompt tuning</td>
+          </tr>
+          <tr>
+            <td>Prompt user template</td>
+            <td>Same file → <code>user_template</code></td>
+            <td>Occasionally — adding context</td>
+          </tr>
+          <tr>
+            <td>Token budgets</td>
+            <td><code>agents.yaml</code> → <code>&lt;capability&gt;.&lt;stage&gt;_tokens</code></td>
+            <td>Rarely — only when hitting limits</td>
+          </tr>
+          <tr>
+            <td>Bilingual content</td>
+            <td>Separate <code>en/</code> and <code>zh/</code> YAML folders</td>
+            <td>When adding/fixing translations</td>
+          </tr>
+          <tr>
+            <td>Agentic logic / flow</td>
+            <td><code>deeptutor/capabilities/&lt;capability&gt;.py</code></td>
+            <td>Rarely — only structural changes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── What's Next ── -->
+  <div class="info-box when">
+    <div class="info-box-title">What's Next</div>
+    <p><strong>Phase 07 — Knowledge Base &amp; Embeddings:</strong> how DeepTutor indexes documents into a vector store, how <code>rag_tool</code> retrieves relevant chunks at query time, and how to add new documents to the knowledge base.</p>
+  </div>
+
+  <!-- ── Page nav ── -->
+  <div style="display:flex;justify-content:space-between;margin-top:48px;padding-top:24px;border-top:1px solid var(--border);">
+    <a class="nav-item" href="phase-05-capabilities.html" style="border:1px solid var(--border);border-radius:8px;padding:10px 18px;">← Phase 05 · Capabilities Layer</a>
+    <a class="nav-item" href="phase-07-kb-embeddings.html" style="border:1px solid var(--border);border-radius:8px;padding:10px 18px;">Phase 07 · Knowledge Base &amp; Embeddings →</a>
+  </div>
+
+  <!-- ── Footer ── -->
+  <footer>
+    <p>Phase 06 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan</p>
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

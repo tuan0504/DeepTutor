@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 14 — Design Judgment | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item active">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 14 · Senior · ~4 hours</div>
+    <h1 class="hero-title">Design Judgment: Senior Thinking for DeepTutor</h1>
+    <p class="hero-subtitle">Develop the architectural judgment to extend, deploy, and maintain DeepTutor confidently — understanding not just what the system does but why it is built the way it is, and when to break the rules.</p>
+  </div>
+
+  <!-- 1. What This Phase Is -->
+  <section id="what-this-phase-is">
+    <h2>1. What This Phase Is</h2>
+    <p>Phases 01–13 taught you the mechanics: how RAG works, how capabilities run, how the Book Engine compiles, how streaming tokens reach the browser. You now know where the files are and what they do.</p>
+    <p>This phase is different. It is not about new APIs or new features. It is about decision-making: the judgment to know why each architectural choice was made, what it costs, and when a new requirement fits cleanly into the existing design versus when it demands something new.</p>
+    <div class="info-box">
+      Read this phase like a design review session, not a tutorial. The questions are harder. The answers involve trade-offs, not right/wrong conclusions.
+    </div>
+  </section>
+
+  <!-- 2. The 10 Architectural Decisions -->
+  <section id="architectural-decisions">
+    <h2>2. The 10 Architectural Decisions</h2>
+
+    <h3>Decision 1: Two-Layer Architecture — Tools vs. Capabilities</h3>
+    <p><strong>What:</strong> Tools are atomic, stateless, single-purpose functions. Capabilities are orchestrators that compose tools into a conversational experience. The two layers never call each other in reverse.</p>
+    <p><strong>Rationale:</strong> If a tool could trigger a capability (or a capability could recursively spawn capabilities without explicit orchestration), the execution graph becomes impossible to trace. Keeping the dependency direction one-way — capabilities call tools, never the reverse — means you can add a tool without touching any capability, and you can add a capability without touching any tool.</p>
+    <p><strong>Trade-off:</strong> There is no implicit magic. If you want a capability to search the web and then search the KB, you must explicitly call both <code>web_search_tool</code> and <code>rag_tool</code>. The capability author carries the orchestration burden. This is intentional — hidden orchestration is a maintenance trap.</p>
+    <p><strong>Lesson:</strong> When do you add a Tool vs. a Capability vs. modifying an existing one?</p>
+    <table>
+      <thead>
+        <tr><th>Situation</th><th>What to do</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>New atomic action (call an API, read a file, search an index)</td><td>Add a Tool</td></tr>
+        <tr><td>New multi-step conversational experience</td><td>Add a Capability</td></tr>
+        <tr><td>Existing tool needs a new optional parameter</td><td>Modify the Tool</td></tr>
+        <tr><td>Two existing capabilities share a new workflow</td><td>Add a third Capability that composes the others; do not modify either original</td></tr>
+        <tr><td>You are tempted to call a capability from inside a tool</td><td>Stop. Redesign. You have the layers backwards.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Decision 2: UnifiedContext as a Single Dataclass</h3>
+    <p><strong>What:</strong> Every tool and capability receives <code>UnifiedContext</code> — a single dataclass containing the full turn state: message, session, history, user identity, config overrides, attachments, active capability, and knowledge base.</p>
+    <p><strong>Rationale:</strong> Before <code>UnifiedContext</code>, adding a new piece of context to a tool meant updating every function signature in the call chain. A single dataclass means you add one field in <code>deeptutor/core/context.py</code> and every consumer can read it immediately without any other file changes.</p>
+    <p><strong>Trade-off:</strong> Every consumer receives the full context, including fields it does not use. A tool that only needs the user's message still carries session history and attachment metadata. This is acceptable at DeepTutor's scale. It becomes a problem if <code>UnifiedContext</code> grows to dozens of fields that only one or two tools ever use — the object becomes a dumping ground with unclear ownership.</p>
+    <p><strong>Lesson:</strong> When does this pattern break down?</p>
+    <ul>
+      <li>When fields accumulate that only one capability ever reads, and those fields have complex lifecycles (e.g., streaming state machines, large intermediate buffers). At that point, carry the specialized state in a separate dataclass and attach it to <code>context.extra</code> or pass it alongside context as a second argument.</li>
+      <li>When the same field means different things in different capabilities. If <code>context.knowledge_base</code> is used as "the KB to search" in <code>chat</code> but as "the KB to compile from" in the Book Engine, you have a naming collision waiting to cause a bug. Factor it out into capability-specific context objects that wrap <code>UnifiedContext</code>.</li>
+    </ul>
+
+    <h3>Decision 3: Prompt Externalization in YAML</h3>
+    <p><strong>What:</strong> Every LLM prompt is stored in a YAML file under <code>deeptutor/prompts/</code> (or <code>deeptutor/book/prompts/</code> for Book Engine blocks). Python code loads the prompt at runtime and interpolates variables.</p>
+    <p><strong>Rationale:</strong> Changing a prompt should not require a Python deployment. Bilingual support (English/Chinese, etc.) should not require forking the codebase. Product teams and non-developers can tune prompts without understanding the Python runtime.</p>
+    <p><strong>Trade-off:</strong> YAML files can drift from the Python code that reads them. If a prompt template references <code>{session_summary}</code> but the code no longer populates that variable, the substitution silently becomes the literal string <code>{session_summary}</code> in the LLM call. There is no compile-time type check. The only guard is a test that exercises the prompt with all expected variables.</p>
+    <p><strong>Lesson:</strong> How to add a new prompt without breaking existing behavior:</p>
+    <ol>
+      <li>Add the new YAML file under the correct prompt directory.</li>
+      <li>Define every variable the template uses. Do not leave any <code>{variable}</code> without a corresponding population site in Python.</li>
+      <li>Add a unit test that loads the YAML, provides all required variables, and asserts the rendered string contains expected substrings.</li>
+      <li>If the new prompt replaces an existing one, keep the old YAML file temporarily and gate the switch behind a config flag. Remove the old file only after the new behavior is validated in production.</li>
+    </ol>
+
+    <h3>Decision 4: Versioned KB Indexes</h3>
+    <p><strong>What:</strong> Each KB can hold multiple index versions simultaneously. A version corresponds to a specific embedding model and its parameters. When you change <code>EMBEDDING_MODEL</code>, a new version is created — the old version is not deleted.</p>
+    <p><strong>Rationale:</strong> Switching embedding models requires re-embedding every document. Before versioning, that meant destroying your existing searchable index during the transition. A user who changed <code>EMBEDDING_MODEL</code> in <code>.env</code> would get a broken RAG until the full re-embedding completed. Versioned indexes let the old version remain queryable while the new version builds.</p>
+    <p><strong>Trade-off:</strong> Disk usage grows as versions accumulate. A large KB with many historical embedding model changes can consume significant storage. There is no automatic garbage collection — old versions must be deleted manually (or by a maintenance script).</p>
+    <p><strong>Lesson:</strong> When to delete old versions vs. keep them:</p>
+    <ul>
+      <li>Keep an old version as long as you might need to roll back to the embedding model it represents. This is usually until the new version is confirmed healthy in production.</li>
+      <li>Delete old versions as part of a scheduled maintenance task, not during a live deploy. Never delete a version that is currently the active version for any user.</li>
+      <li>If you are running multi-user and different users are on different embedding models (because their KBs were created at different times), deleting old versions can break those users silently. Audit active versions before any deletion.</li>
+    </ul>
+
+    <h3>Decision 5: StreamBus Fan-Out with Sequence Numbers</h3>
+    <p><strong>What:</strong> <code>StreamBus</code> is an async fan-out bus. One capability run produces <code>StreamEvent</code> objects. Multiple subscribers — the WebSocket handler, TutorBot channel forwarding, and the audit/logging subscriber — receive every event independently. Each event carries a monotonically increasing <code>seq</code> number.</p>
+    <p><strong>Rationale:</strong> The capability should not know whether its output is going to a browser, a Telegram bot, or a log file. The <code>seq</code> number enables reconnect-resume: a WebSocket that drops mid-stream can reconnect, report the last <code>seq</code> it received, and get only the events it missed.</p>
+    <p><strong>Trade-off:</strong> Event history for the current turn is held in memory until the turn ends. If a subscriber is slow — for instance, a TutorBot forwarder that is waiting on a rate-limited Telegram API — it blocks its own queue but does not block other subscribers. However, if a slow subscriber's backlog grows unbounded, you eventually hit memory pressure.</p>
+    <p><strong>Lesson:</strong> What breaks if you add a slow subscriber:</p>
+    <ul>
+      <li>Other subscribers are not affected — fan-out is independent per subscriber.</li>
+      <li>The slow subscriber's own queue grows. If it never catches up, you need to add a max-queue-depth guard and a drop policy (drop oldest, drop newest, or raise an error).</li>
+      <li>Never add a slow subscriber that performs synchronous blocking I/O (database writes, HTTP calls) directly in the event loop. Wrap it in <code>asyncio.create_task</code> or push to a background queue.</li>
+    </ul>
+
+    <h3>Decision 6: AUTH_ENABLED as an Explicit Flag</h3>
+    <p><strong>What:</strong> Multi-user authentication is off by default. Single users and developers can run DeepTutor without any auth setup. The full isolation and JWT system only activates when <code>AUTH_ENABLED=true</code>.</p>
+    <p><strong>Rationale:</strong> The overwhelming majority of DeepTutor installs are single-user, local, on a laptop or personal server. Requiring auth setup for those users creates friction with no security benefit. Developers testing new features locally should not need to manage tokens and user databases.</p>
+    <p><strong>Trade-off:</strong> The flag makes it dangerously easy to ship a production instance with auth disabled. A developer who forgets to set <code>AUTH_ENABLED=true</code> in production gives all users full access to all data with no identity checks.</p>
+    <div class="info-box">
+      <strong>Lesson:</strong> Deployment checklist discipline is the only mitigation. Bake <code>AUTH_ENABLED=true</code> into your production infrastructure-as-code (Docker Compose, Helm values, systemd environment file) and never rely on human memory to set it. Treat it like <code>DEBUG=false</code> in Django — the kind of setting that must be wrong before you can deploy.
+    </div>
+
+    <h3>Decision 7: <code>[tutorbot]</code> as a Separate Install Layer</h3>
+    <p><strong>What:</strong> The TutorBot integration (Telegram, Slack, etc.) is not bundled with the core DeepTutor install. It is an optional extra: <code>pip install deeptutor[tutorbot]</code>.</p>
+    <p><strong>Rationale:</strong> Channel SDK dependencies — <code>python-telegram-bot</code>, <code>slack-sdk</code>, and their transitive dependencies — are large, have their own version conflicts, and are completely irrelevant to users who only want the web UI. Bundling them by default would slow install times and increase the surface area for dependency conflicts for every single user.</p>
+    <div class="info-box">
+      <strong>Lesson:</strong> Dependency layering is a first-class design decision. When a feature requires heavy or platform-specific dependencies, it belongs in an optional extra — not in the base install. When evaluating a new integration, the first question is not "how do we implement it" but "should this be a <code>[tutorbot]</code> extension or a new extra group?"
+    </div>
+
+    <h3>Decision 8: Matrix E2EE as Explicit Opt-In</h3>
+    <p><strong>What:</strong> End-to-end encryption for the Matrix channel (via <code>libolm</code> / <code>python-olm</code>) is not enabled by default. Users must explicitly opt in with an environment flag and install the native library themselves.</p>
+    <p><strong>Rationale:</strong> <code>libolm</code> has a native C build step that fails on new toolchain versions, ARM Macs with specific Xcode configurations, and certain Linux distributions with non-standard library paths. The failure mode is a cryptic build error during <code>pip install</code> that blocks the entire DeepTutor install.</p>
+    <div class="info-box">
+      <strong>Lesson:</strong> Opt-in over opt-out for any dependency with native build risk. The cost of opt-in is that users who want E2EE must take an extra step. The cost of opt-out is that every single install breaks on any platform where the native build fails. Opt-out failure costs are paid by all users; opt-in costs are paid only by users who need the feature.
+    </div>
+
+    <h3>Decision 9: Book Engine Parallel to ChatOrchestrator</h3>
+    <p><strong>What:</strong> The Book Engine (<code>deeptutor/book/</code>) does not go through <code>ChatOrchestrator</code>. It has its own entry point, its own pipeline stages, and its own streaming path. It is not a capability in the capability registry.</p>
+    <p><strong>Rationale:</strong> Books are long-running (minutes, not seconds), multi-stage, non-conversational processes. Forcing a book compilation through <code>ChatOrchestrator</code> — which is designed for single-turn question/answer cycles — would require either making the orchestrator aware of multi-stage pipelines with checkpointing, or wrapping a multi-minute operation inside a single "capability run" that holds a connection open for the entire duration. Both are wrong abstractions.</p>
+    <div class="info-box">
+      <strong>Lesson:</strong> Recognizing when a new system needs its own entry point is one of the most important senior-level skills. The question to ask is: does this fit the existing execution model without contorting it? If the honest answer is no, build a parallel system. The cost of a second entry point is modest. The cost of abusing an existing abstraction until it collapses under the weight of a use case it was never designed for is much higher.
+    </div>
+
+    <h3>Decision 10: No Mocks in Integration Tests</h3>
+    <p><strong>What:</strong> DeepTutor's integration test suite does not mock the LLM, the embedding model, or the RAG pipeline. It runs against real (or locally hosted) endpoints.</p>
+    <p><strong>Rationale:</strong> This rule was established after an incident. A migration introduced a schema change in the KB index format. The unit tests passed because the mock returned a hardcoded result that matched the old schema. The real LlamaIndex pipeline failed silently. The bug reached production because integration tests with mocked services never caught the schema mismatch.</p>
+    <div class="info-box">
+      <strong>Lesson:</strong> Mock at the right level. Unit tests should mock external I/O to run fast. Integration tests should not mock the system under test — they exist precisely to catch the failures that unit tests with mocks cannot. The boundary is: mock things outside your system (external APIs, the network) at the integration test level; never mock the core pipeline components the test is supposed to verify.
+    </div>
+  </section>
+
+  <!-- 3. Seven "What Do We Touch?" Questions -->
+  <section id="what-do-we-touch">
+    <h2>3. Seven "What Do We Touch?" Questions</h2>
+    <p>These are the questions a senior engineer must be able to answer without looking anything up. Each answer lists the files and layers involved.</p>
+
+    <h3>"We want to add a new block type to the Book Engine."</h3>
+    <table>
+      <thead>
+        <tr><th>Step</th><th>File / Layer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Define the block dataclass</td><td><code>deeptutor/book/models.py</code> — add a new <code>@dataclass</code> for the block's fields</td></tr>
+        <tr><td>2. Write the block generator</td><td><code>deeptutor/book/blocks/&lt;your_block&gt;_generator.py</code> — implements <code>generate(block, sources, context)</code></td></tr>
+        <tr><td>3. Register the generator</td><td><code>deeptutor/book/compiler.py</code> — add an entry in the <code>_GENERATORS</code> dispatch dict</td></tr>
+        <tr><td>4. Write the prompt YAML</td><td><code>deeptutor/book/prompts/&lt;your_block&gt;.yaml</code> — the LLM prompt for generating this block's content</td></tr>
+        <tr><td>5. Update the PagePlanner prompt</td><td><code>deeptutor/book/prompts/page_planner.yaml</code> — include the new block type in the planner's list of available blocks so it can emit it</td></tr>
+        <tr><td>6. Add a test</td><td><code>tests/book/test_&lt;your_block&gt;_generator.py</code> — generate a real example and assert structure</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      Nothing else changes. <code>ChatOrchestrator</code> is not touched. <code>UnifiedContext</code> is not touched.
+    </div>
+
+    <h3>"We want to support a new LLM provider."</h3>
+    <table>
+      <thead>
+        <tr><th>Step</th><th>File / Layer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Add provider config</td><td><code>deeptutor/config/llm_config.py</code> — add a new provider enum value and its required env vars</td></tr>
+        <tr><td>2. Write the client wrapper</td><td><code>deeptutor/services/llm/&lt;provider&gt;_client.py</code> — wraps the provider SDK, implements the shared <code>LLMClient</code> interface (stream, complete, count_tokens)</td></tr>
+        <tr><td>3. Register in the factory</td><td><code>deeptutor/services/llm/factory.py</code> — add a branch in <code>create_llm_client()</code> that instantiates your client when the provider is selected</td></tr>
+        <tr><td>4. Add SSL patch if needed</td><td><code>deeptutor/services/llm/ssl_patch.py</code> — if the new provider SDK uses <code>httpx</code>, wire it into the shared <code>DISABLE_SSL_VERIFY</code> patch</td></tr>
+        <tr><td>5. Update model access</td><td><code>deeptutor/multi_user/model_access.py</code> — add the new provider's model IDs to the grantable model list</td></tr>
+        <tr><td>6. Document the env vars</td><td><code>.env.example</code> — add the new provider's keys with comments</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      Capabilities, tools, and prompts do not change. They talk to the <code>LLMClient</code> interface, not to provider SDKs directly.
+    </div>
+
+    <h3>"We want to add a new capability."</h3>
+    <table>
+      <thead>
+        <tr><th>Step</th><th>File / Layer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Write the capability class</td><td><code>deeptutor/capabilities/&lt;name&gt;.py</code> — subclass <code>BaseCapability</code>, implement <code>run(context)</code> as an async generator of <code>StreamEvent</code></td></tr>
+        <tr><td>2. Register it</td><td><code>deeptutor/capabilities/registry.py</code> — add an entry mapping the capability name string to your class</td></tr>
+        <tr><td>3. Write the agent config</td><td><code>deeptutor/prompts/agents.yaml</code> — add the agent config block (stage names, token budgets, tool list) for your capability</td></tr>
+        <tr><td>4. Write prompts</td><td><code>deeptutor/prompts/&lt;name&gt;_*.yaml</code> — one file per LLM call stage</td></tr>
+        <tr><td>5. Add an integration test</td><td><code>tests/capabilities/test_&lt;name&gt;.py</code> — send a real context and assert <code>StreamEvent</code> types are correct</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      <code>ChatOrchestrator</code> is not touched. It reads the registry dynamically.
+    </div>
+
+    <h3>"A user reports RAG is returning stale results."</h3>
+    <p>Work through this diagnostic path in order:</p>
+    <div class="code-block"><pre>1. Check the KB version
+   deeptutor/services/rag/index_versioning.py
+   → Is the active version's meta.json showing status: "ready"?
+   → Does the embedding signature in meta.json match the current EMBEDDING_MODEL?
+
+2. Check when the index was last built
+   → meta.json has a build timestamp.
+   → Was the index built before the documents were last updated?
+
+3. Check if the documents were re-uploaded after the index was built
+   → data/knowledge_bases/&lt;kb&gt;/raw/ — compare file modification times to meta.json build time.
+   → If documents are newer than the index, trigger a reindex.
+
+4. Check for a version mismatch
+   → If EMBEDDING_MODEL changed after the index was built, a new version should have been
+     created. If it was not, the retriever may be using cosine similarity across incompatible
+     embedding spaces. This produces confident but semantically meaningless results.
+
+5. Check the retriever configuration
+   → deeptutor/services/rag/smart_retriever.py
+   → What is the top-K setting? A very low top-K may exclude the relevant chunk.
+   → Is the similarity threshold too high? A threshold that is too strict silently drops results.
+
+6. Test the retrieval in isolation
+   → Use the /api/v1/debug/rag endpoint (if available in dev mode) to query the index
+     directly and inspect scores and returned chunks.</pre></div>
+
+    <h3>"We want to deploy to 50 concurrent users — what are the bottlenecks?"</h3>
+    <table>
+      <thead>
+        <tr><th>Bottleneck</th><th>Why</th><th>Mitigation</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>LLM API rate limits</td><td>Each concurrent user can be mid-stream on a 10–30s LLM call. 50 users means up to 50 simultaneous LLM API connections. Most providers have per-minute token limits and per-second request limits.</td><td>Implement a request queue with per-user rate limiting in <code>deeptutor/services/llm/factory.py</code>. Consider multiple API keys with a round-robin distributor.</td></tr>
+        <tr><td>SQLite write contention</td><td>SQLite supports only one writer at a time. 50 concurrent sessions that each write session state, memory, and audit logs will serialize writes. Read throughput is fine; write throughput collapses above ~20 concurrent writers.</td><td>Migrate the session/memory/audit storage layer to PostgreSQL. <code>deeptutor/services/storage/</code> is the abstraction point.</td></tr>
+        <tr><td>WebSocket connection count</td><td>Each user holds one persistent WebSocket connection. A blocking coroutine anywhere in the loop will cause all 50 connections to stall.</td><td>Profile the event loop under load. Confirm all I/O in the hot path is fully async.</td></tr>
+        <tr><td>Embedding throughput</td><td>If 50 users are all uploading documents simultaneously, the embedding step (CPU or GPU bound) becomes a queue.</td><td>Run embedding in a dedicated worker process with a job queue (see <code>deeptutor/services/embedding/</code>). Do not embed in the request handler.</td></tr>
+        <tr><td>StreamBus memory</td><td>50 simultaneous capability runs, each with in-memory event history, multiplied by any slow subscribers.</td><td>Set a max-history limit in <code>StreamBus</code> and evict old events once all current subscribers have consumed them.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>"We want to add a new embedding provider."</h3>
+    <table>
+      <thead>
+        <tr><th>Step</th><th>File / Layer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Write the embedder class</td><td><code>deeptutor/services/embedding/&lt;provider&gt;_embedder.py</code> — implements <code>EmbeddingProvider</code> interface: <code>embed_texts(texts) -&gt; list[list[float]]</code></td></tr>
+        <tr><td>2. Register in the factory</td><td><code>deeptutor/services/embedding/factory.py</code> — add a branch for the new provider</td></tr>
+        <tr><td>3. Update the signature</td><td><code>deeptutor/services/rag/embedding_signature.py</code> — ensure the new provider produces a distinct signature string so versioned indexes are correctly differentiated</td></tr>
+        <tr><td>4. Update model access</td><td><code>deeptutor/multi_user/model_access.py</code> — add the new provider's embedding model IDs to the grantable list</td></tr>
+        <tr><td>5. Test with KB round-trip</td><td>Create a KB, embed documents with the new provider, run a search query, assert results are returned with scores above threshold</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      Note: changing <code>EMBEDDING_MODEL</code> to a new provider in production will trigger a new index version for every existing KB. Budget time for re-embedding if the KB corpus is large.
+    </div>
+
+    <h3>"A new language needs to be supported in prompts."</h3>
+    <table>
+      <thead>
+        <tr><th>Step</th><th>File / Layer</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Add language detection or user preference</td><td><code>deeptutor/core/context.py</code> — add a <code>language</code> field to <code>UnifiedContext</code> (or read it from user profile in <code>deeptutor/multi_user/models.py</code>)</td></tr>
+        <tr><td>2. Update prompt loading</td><td><code>deeptutor/services/prompt_service.py</code> — update <code>load_prompt()</code> to accept a language parameter and look up <code>&lt;name&gt;.&lt;lang&gt;.yaml</code> before falling back to <code>&lt;name&gt;.yaml</code></td></tr>
+        <tr><td>3. Create translated YAML files</td><td>For each prompt that needs translation, create <code>&lt;name&gt;.&lt;lang&gt;.yaml</code> alongside the existing <code>&lt;name&gt;.yaml</code>. Example: <code>chat_respond.zh.yaml</code> alongside <code>chat_respond.yaml</code>.</td></tr>
+        <tr><td>4. Set the language in context</td><td>Wherever the context is built for a new turn (in the WebSocket handler or TutorBot handler), populate <code>context.language</code> from the user's session preference or browser locale.</td></tr>
+        <tr><td>5. Test language fallback</td><td>Confirm that a language with no translated YAML falls back to the default language without error, rather than raising a <code>FileNotFoundError</code>.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. Performance Mental Model -->
+  <section id="performance-mental-model">
+    <h2>4. Performance Mental Model</h2>
+    <p>When reasoning about DeepTutor performance, internalize this hierarchy:</p>
+    <div class="code-block"><pre>Slowest → Fastest
+
+1. LLM API call          1–30 seconds per call
+                         Dominates everything. Every other optimization
+                         is noise compared to reducing LLM call count.
+
+2. Document embedding    ~100ms per chunk
+                         Acceptable for upload-time indexing.
+                         Unacceptable in the request path.
+                         Rule: never embed at query time.
+
+3. Database writes       ~1–10ms (SQLite); ~1–5ms (PostgreSQL)
+                         Fine per-request. Problematic under high concurrency
+                         with SQLite due to write serialization.
+
+4. Vector similarity     ~1–10ms (LlamaIndex in-process)
+search                   Fast. Not a bottleneck at current scale.
+
+5. Prompt loading        ~1ms (YAML file read + interpolation)
+                         Negligible. Do not optimize until profiled.
+
+6. WebSocket frame       ~0.1ms per frame
+dispatch                 Not a bottleneck. StreamBus fan-out is the
+                         relevant cost, not the WebSocket itself.</pre></div>
+
+    <h3>What Streaming Actually Hides</h3>
+    <p>LLM streaming via WebSocket does not make the LLM faster. It makes the user's perceived wait time shorter. The first token arrives in 0.5–2s; the user sees output immediately and does not notice that the complete response takes 10s. This is the single most important UX optimization in DeepTutor's architecture. Remove streaming and a capable RAG pipeline suddenly feels broken.</p>
+
+    <h3>Book Engine: Parallel Compilation Amortizes Block Latency</h3>
+    <p>A book with 30 blocks, each requiring one LLM call at 5s average, would take 150s sequentially. With parallel block compilation in Stage 5, blocks on the same page compile concurrently. With adequate API rate limits, 30 blocks can compile in ~10–20s. Blocking behavior in any block generator (synchronous I/O, <code>time.sleep</code>) destroys this parallelism silently — the block holds the semaphore and starves other blocks.</p>
+
+    <h3>The SQLite Cliff</h3>
+    <p>SQLite is fine for one user. Two users is fine. Ten users is fine for reads. At high-concurrency writes (50+ users writing session state simultaneously), SQLite's serialized write lock causes request queuing. The symptom is not errors — it is latency spikes on operations that should take 1ms taking 200ms or more. The solution is not SQLite tuning; it is migrating to PostgreSQL via the <code>deeptutor/services/storage/</code> abstraction layer.</p>
+  </section>
+
+  <!-- 5. How to Evaluate a PR or Feature Addition -->
+  <section id="pr-review-checklist">
+    <h2>5. How to Evaluate a PR or Feature Addition</h2>
+    <p>Use this checklist when reviewing a PR that adds or modifies DeepTutor functionality:</p>
+
+    <h3>Architectural Fit</h3>
+    <ul>
+      <li>Does the change add a Tool, a Capability, a Book Engine block, or a new system? Is that the right layer for this functionality?</li>
+      <li>If a new system, does it go through <code>ChatOrchestrator</code> or does it correctly bypass it?</li>
+      <li>Does the change respect the one-way dependency between Tools and Capabilities?</li>
+      <li>If a new field is added to <code>UnifiedContext</code>, is it truly a turn-level concern, or does it belong in a more specific object?</li>
+    </ul>
+
+    <h3>Prompt Hygiene</h3>
+    <ul>
+      <li>Are new prompts in YAML, not hardcoded strings in Python?</li>
+      <li>Does every <code>{variable}</code> in the YAML have a corresponding population site in Python?</li>
+      <li>Is there a test that exercises the prompt with all variables and asserts output structure?</li>
+    </ul>
+
+    <h3>Multi-User Safety</h3>
+    <ul>
+      <li>Does any new file path construction go through <code>PathService</code>, or does it hardcode <code>data/user/</code>?</li>
+      <li>If the new feature touches a resource that should be access-controlled, does it check <code>grants.py</code>?</li>
+      <li>Is the feature behavior correct when <code>AUTH_ENABLED=false</code> and when <code>AUTH_ENABLED=true</code>?</li>
+    </ul>
+
+    <h3>Performance</h3>
+    <ul>
+      <li>Does the change introduce any blocking I/O in the async event loop?</li>
+      <li>If the change touches the streaming path, does it hold any lock across an <code>await</code>?</li>
+      <li>If the change adds a new StreamBus subscriber, is it guaranteed to process events at least as fast as they are produced?</li>
+      <li>Does the change embed at request time? (It should not.)</li>
+    </ul>
+
+    <h3>Deployment Safety</h3>
+    <ul>
+      <li>Does the change introduce a new environment variable? Is it documented in <code>.env.example</code>? Does it have a safe default?</li>
+      <li>Does the change add a native dependency? If yes, should it be an optional extra?</li>
+      <li>If the change affects auth or isolation behavior, has it been tested with both <code>AUTH_ENABLED</code> values?</li>
+    </ul>
+
+    <h3>Test Coverage</h3>
+    <ul>
+      <li>Is there an integration test (not mocked) for the happy path?</li>
+      <li>Is there a test for the failure path (bad input, missing KB, provider error)?</li>
+      <li>If the change touches the Book Engine, is there a test that produces a real compiled block?</li>
+    </ul>
+  </section>
+
+  <!-- 6. When to Fork vs. Extend vs. Modify -->
+  <section id="fork-extend-modify">
+    <h2>6. When to Fork vs. Extend vs. Modify</h2>
+    <p>This is the hardest judgment call in system design. Use this decision tree:</p>
+
+    <div class="flowchart">
+      <div class="flow-node">New requirement arrives</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">Does it fit within the current execution model without requiring the model to change?<br><br>If NO: Is the new execution model reusable beyond this one feature?<br>&nbsp;&nbsp;If YES → Build a parallel system (like Book Engine vs. ChatOrchestrator)<br>&nbsp;&nbsp;If NO → Modify an existing entry point carefully, with a feature flag</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">Does it add behavior or change behavior?<br><br>If CHANGE: Is the existing behavior still needed for any user?<br>&nbsp;&nbsp;If YES → Extend with a flag or parameter. Do not silently change behavior for existing users.<br>&nbsp;&nbsp;If NO → Modify in place. Deprecate and remove old behavior.</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">Add via the appropriate extension point (see Section 7)</div>
+    </div>
+
+    <h3>Fork Only When</h3>
+    <ul>
+      <li>The new feature and the existing code share no common behavior and have diverging futures. Sharing code would create coupling with no benefit.</li>
+      <li>The existing abstraction was designed for a fundamentally different access pattern. Trying to fit the new use case creates hacks that obscure both uses.</li>
+    </ul>
+
+    <h3>Modify in Place When</h3>
+    <ul>
+      <li>The change improves all users of the existing component with no trade-off.</li>
+      <li>The change fixes incorrect behavior (a bug, not a design disagreement).</li>
+    </ul>
+
+    <h3>Extend (add a parameter, subclass, or registration) When</h3>
+    <ul>
+      <li>Some users need the new behavior; others must be unaffected.</li>
+      <li>The new behavior is a valid specialization of the existing abstraction.</li>
+    </ul>
+  </section>
+
+  <!-- 7. Extension Points Map -->
+  <section id="extension-points">
+    <h2>7. Extension Points Map</h2>
+    <p>DeepTutor is explicitly designed to be extended at these points. Each extension point follows a registration pattern: you add a file and register it; nothing else needs changing.</p>
+
+    <table>
+      <thead>
+        <tr><th>Extension Point</th><th>Register In</th><th>What You Add</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>New Tool</strong></td><td><code>deeptutor/tools/registry.py</code></td><td>A function + descriptor in <code>deeptutor/tools/&lt;name&gt;_tool.py</code></td></tr>
+        <tr><td><strong>New Capability</strong></td><td><code>deeptutor/capabilities/registry.py</code></td><td>A <code>BaseCapability</code> subclass in <code>deeptutor/capabilities/&lt;name&gt;.py</code></td></tr>
+        <tr><td><strong>New Book Engine block type</strong></td><td><code>deeptutor/book/compiler.py</code> (<code>_GENERATORS</code> dict)</td><td>A generator in <code>deeptutor/book/blocks/&lt;name&gt;_generator.py</code> and a YAML in <code>deeptutor/book/prompts/&lt;name&gt;.yaml</code></td></tr>
+        <tr><td><strong>New LLM provider</strong></td><td><code>deeptutor/services/llm/factory.py</code></td><td>A client class in <code>deeptutor/services/llm/&lt;provider&gt;_client.py</code></td></tr>
+        <tr><td><strong>New embedding provider</strong></td><td><code>deeptutor/services/embedding/factory.py</code></td><td>An embedder class in <code>deeptutor/services/embedding/&lt;provider&gt;_embedder.py</code></td></tr>
+        <tr><td><strong>New TutorBot channel</strong></td><td><code>deeptutor/tutorbot/channels/registry.py</code></td><td>A channel class in <code>deeptutor/tutorbot/channels/&lt;channel&gt;.py</code> (installed via <code>[tutorbot]</code> extra)</td></tr>
+        <tr><td><strong>New prompt language</strong></td><td>Implicit — prompt loader reads <code>&lt;name&gt;.&lt;lang&gt;.yaml</code></td><td>A translated YAML alongside the default YAML, with no Python changes</td></tr>
+        <tr><td><strong>New access-controlled resource type</strong></td><td><code>deeptutor/multi_user/grants.py</code></td><td>A new <code>resource_type</code> constant and a resolver in <code>deeptutor/multi_user/&lt;resource&gt;_access.py</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>What Is NOT Designed to Be Extended Without Deeper Surgery</h3>
+    <ul>
+      <li><code>StreamBus</code> fan-out topology. Adding a new subscriber is straightforward; changing the delivery semantics (e.g., guaranteed delivery, durable queues) requires rearchitecting <code>stream_bus.py</code>.</li>
+      <li><code>UnifiedContext</code> fields that represent new turn-level execution modes. These usually require changes in <code>orchestrator.py</code> as well.</li>
+      <li><code>PathService</code> path layout. Changing where workspaces live on disk breaks existing installations. Path layout changes require a migration script.</li>
+    </ul>
+  </section>
+
+  <!-- 8. Graduation Checklist -->
+  <section id="graduation-checklist">
+    <h2>8. Graduation Checklist</h2>
+    <p>After completing all 14 phases, you should be able to do each of the following without referring to documentation:</p>
+
+    <h3>Architecture and Mental Model</h3>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">Message Flow</div>
+        <div class="concept-desc">Draw the full message flow from WebSocket receive to StreamBus emit from memory, naming every layer</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Tool / Capability Boundary</div>
+        <div class="concept-desc">Explain why Tools and Capabilities are separate layers and what breaks if you violate the boundary</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Book Engine Independence</div>
+        <div class="concept-desc">Explain why the Book Engine is not a capability and what would break if it were forced through <code>ChatOrchestrator</code></div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">Reconnect-Resume</div>
+        <div class="concept-desc">Explain the <code>seq</code> counter in <code>StreamBus</code> and how reconnect-resume works</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">KB Versioning</div>
+        <div class="concept-desc">Explain the difference between a versioned KB index and a re-indexed KB</div>
+      </div>
+    </div>
+
+    <h3>Extending the System</h3>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">New Tool</div>
+        <div class="concept-desc">Add a new Tool to the registry and call it from an existing Capability</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">New Capability</div>
+        <div class="concept-desc">Add a new Capability that composes two existing Tools</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">New Book Block</div>
+        <div class="concept-desc">Add a new Book Engine block type end-to-end (generator, YAML prompt, compiler registration, test)</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">New LLM Provider</div>
+        <div class="concept-desc">Add support for a new LLM provider without touching any Capability or Tool</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">New Embedding Provider</div>
+        <div class="concept-desc">Add a new embedding provider and verify the version signature correctly differentiates it from an existing provider</div>
+      </div>
+    </div>
+
+    <h3>Configuration and Deployment</h3>
+    <ul>
+      <li>List every environment variable that must be set for a production multi-user deployment and explain why each one is required</li>
+      <li>Reproduce and diagnose a CORS error caused by <code>AUTH_ENABLED=true</code> without <code>CORS_ORIGIN</code> set</li>
+      <li>Identify the risk of deploying with <code>AUTH_ENABLED=false</code> and explain the correct mitigation</li>
+      <li>Explain when <code>DISABLE_SSL_VERIFY</code> is safe and when it is blocked by the production guard</li>
+      <li>Decide whether a new feature's dependency belongs in the base install or in an optional extra</li>
+    </ul>
+
+    <h3>Debugging and Diagnosis</h3>
+    <ul>
+      <li>Diagnose stale RAG results by working through the version, embedding signature, and retriever configuration</li>
+      <li>Identify a SQLite write-contention symptom (latency spikes, not errors) and name the migration path</li>
+      <li>Identify blocking I/O in an async event loop and explain why it stalls all concurrent WebSocket connections</li>
+      <li>Explain why mocking the RAG pipeline in an integration test can mask a schema migration bug</li>
+    </ul>
+
+    <h3>Code Review</h3>
+    <ul>
+      <li>Review a PR that adds a new capability and identify whether it respects the Tool/Capability boundary</li>
+      <li>Review a PR that adds a new prompt and verify every YAML variable has a Python population site</li>
+      <li>Review a PR that adds a new file path construction and verify it uses <code>PathService</code></li>
+      <li>Review a PR that adds a new StreamBus subscriber and assess whether it can become a bottleneck</li>
+    </ul>
+  </section>
+
+  <!-- 9. Exercises -->
+  <section id="exercises">
+    <h2>9. Exercises</h2>
+    <p>These are open-ended design challenges. There are no single correct answers — the point is to reason through trade-offs explicitly.</p>
+
+    <div class="info-box">
+      <strong>Exercise 1: Bloated Context</strong><br>
+      <code>UnifiedContext</code> has grown to 40 fields. Several capabilities each use only 5–8 of them, and the fields they use do not overlap much. What is your strategy for managing this? What are the risks of splitting the context object? What would you preserve and what would you change?
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 2: A New Entry Point</strong><br>
+      A product manager wants DeepTutor to support a "quiz mode" where the system proactively generates a question, waits for the user's answer, evaluates it, and provides feedback — without the user sending an initial message. Does this fit through <code>ChatOrchestrator</code>? Through a new Capability? Does it need its own entry point? Design the architecture and justify every choice.
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 3: Rate Limiting Under Load</strong><br>
+      You are deploying to a company with 200 employees, all of whom may use DeepTutor during the workday. The LLM provider has a limit of 60 requests per minute per API key. How do you design a queuing and rate-limiting layer that is fair to all users, does not block the event loop, and degrades gracefully when the queue is full? Identify every file you would touch.
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 4: Zero-Downtime Embedding Migration</strong><br>
+      You need to migrate all users' KBs from OpenAI <code>text-embedding-ada-002</code> to a local model. You cannot take DeepTutor offline. Users must be able to search their KBs during the migration. Design the migration strategy. What is the state of the system at each step? What happens if the migration is interrupted halfway?
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 5: Slow Subscriber Postmortem</strong><br>
+      A new logging subscriber was added to <code>StreamBus</code> that writes every <code>StreamEvent</code> to a remote observability service via HTTP. Under load, users start reporting that chat responses feel slow — the streaming animation stalls for 2–3 seconds mid-response. Diagnose the root cause, explain what the correct architecture for this subscriber should be, and list every file that needs to change.
+    </div>
+
+    <div class="info-box">
+      <strong>Exercise 6: The Wrong Abstraction</strong><br>
+      A developer proposes adding a <code>BookCapability</code> class that wraps the Book Engine and registers it in the capability registry. Their argument: "Then users can trigger book generation through the normal chat interface by typing a command." Evaluate this proposal. What are the legitimate benefits? What are the architectural risks? What is the correct counter-proposal if the feature goal is valid?
+    </div>
+  </section>
+
+  <!-- Congratulations -->
+  <section id="congratulations">
+    <h2>Congratulations</h2>
+    <p>You have completed all 14 phases of the DeepTutor learning plan.</p>
+    <p>You started with an overview of what DeepTutor is. You installed it, traced a message through the RAG pipeline, learned the Tool and Capability layers, understood how prompts are externalized, how the KB versioning system protects your indexes, how the Book Engine compiles long-form content, how memory and skills give the system persistence, how WebSocket streaming hides LLM latency, and how multi-user auth isolates workspaces. You now have the architectural judgment to extend the system correctly, diagnose failures at the right layer, evaluate new features before they are built, and deploy DeepTutor safely to real users.</p>
+    <p>The codebase will change. New providers will be added, new block types will be created, new channels will be built. But the judgment you have developed — knowing which layer owns which concern, when to extend an abstraction versus when to build alongside it, and what the right question is before writing any code — does not expire.</p>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-13-failure-modes.html" class="nav-btn nav-btn-prev">&larr; Phase 13: Failure Modes &amp; Debug</a>
+  </div>
+
+  <footer>
+    Phase 14 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

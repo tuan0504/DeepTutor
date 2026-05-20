@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 12 — TutorBot &amp; Channels · DeepTutor</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css" />
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<aside>
+  <div class="sidebar-header">
+    <div class="logo">
+      <div class="logo-icon">🎓</div>
+      <div>
+        <h2>DeepTutor</h2>
+        <p>Learning Docs</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Beginner</div>
+    <a class="nav-item" href="phase-01-overview.html">01 · Overview</a>
+    <a class="nav-item" href="phase-02-install.html">02 · Install &amp; Setup</a>
+    <a class="nav-item" href="phase-03-chat-rag.html">03 · Chat &amp; RAG</a>
+    <a class="nav-item" href="phase-04-tools.html">04 · Tools</a>
+    <a class="nav-item" href="phase-05-capabilities.html">05 · Capabilities</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Intermediate</div>
+    <a class="nav-item" href="phase-06-prompt-yaml.html">06 · Prompt YAML</a>
+    <a class="nav-item" href="phase-07-kb-embeddings.html">07 · KB &amp; Embeddings</a>
+    <a class="nav-item" href="phase-08-book-engine.html">08 · Book Engine</a>
+    <a class="nav-item" href="phase-09-memory-skills.html">09 · Memory Skills</a>
+    <a class="nav-item" href="phase-10-websocket.html">10 · WebSocket</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Senior</div>
+    <a class="nav-item" href="phase-11-multi-user.html">11 · Multi-User</a>
+    <a class="nav-item active" href="phase-12-tutorbot.html">12 · TutorBot &amp; Channels</a>
+    <a class="nav-item" href="phase-13-failure-modes.html">13 · Failure Modes</a>
+    <a class="nav-item" href="phase-14-design-judgment.html">14 · Design Judgment</a>
+  </div>
+</aside>
+
+<!-- ── Main ── -->
+<main>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-tag">Phase 12 · Senior · ~3 hours</div>
+    <h1>TutorBot &amp; Channels: Persistent Agents in External Platforms</h1>
+    <div class="hero-meta">
+      <div class="hero-meta-item"><span class="dot"></span> Difficulty: Senior</div>
+      <div class="hero-meta-item"><span class="dot"></span> Time: ~3 hours</div>
+      <div class="hero-meta-item"><span class="dot"></span> Goal: Nanobot-based persistent agents</div>
+    </div>
+  </div>
+
+  <!-- Section 1 -->
+  <section id="what-tutorbot-is">
+    <div class="section-header">
+      <div class="section-number">1</div>
+      <h2>What TutorBot Is — And What It Is Not</h2>
+    </div>
+
+    <p>DeepTutor has two distinct ways to interact with an LLM:</p>
+
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title" style="font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px;font-family:'SF Mono',monospace;">ChatOrchestrator (Phases 03–11)</div>
+        <div class="concept-desc" style="font-size:12.5px;color:var(--text-muted);">Lives inside the HTTP/WebSocket server. One-shot per request: user sends → orchestrator routes → capability runs → stream closes. Has no persistent presence — it reacts to web clients. No concept of "is online" or "is watching a channel".</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title" style="font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px;font-family:'SF Mono',monospace;">TutorBot</div>
+        <div class="concept-desc" style="font-size:12.5px;color:var(--text-muted);">A separate, long-running process — a <strong>nanobot</strong>. Connects to an external channel (Telegram, Discord, Slack, etc.) on startup and stays connected. Has its own session, memory, and scheduled tasks. Receives messages from users in the channel and responds in that channel. Is not a web endpoint — it is never called by an HTTP client.</div>
+      </div>
+    </div>
+
+    <div class="code-block"><pre>DeepTutor Server (HTTP/WS)              TutorBot Process (separate)
+┌─────────────────────────┐             ┌────────────────────────────┐
+│  WebSocket /api/v1/ws   │             │  Channel adapter           │
+│  ChatOrchestrator       │             │  (Telegram / Discord / ...) │
+│  Capabilities           │             │                            │
+│  RAGService             │             │  TutorBot Agent            │
+│  Knowledge Bases        │◄────────────│  (reads same LLM config)   │
+│  LLM / Embedding config │             │                            │
+└─────────────────────────┘             │  Per-bot workspace         │
+                                        │  SOUL.md / TOOLS.md / ...  │
+                                        │                            │
+                                        │  Cron tasks (croniter)     │
+                                        └────────────────────────────┘</pre></div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Key Point</div>
+      <p>Both share the same LLM and embedding configuration, but TutorBot is an independent process. Crashing TutorBot does not affect the main server and vice versa.</p>
+    </div>
+  </section>
+
+  <!-- Section 2 -->
+  <section id="supported-channels">
+    <div class="section-header">
+      <div class="section-number">2</div>
+      <h2>Supported Channels</h2>
+    </div>
+
+    <p>All adapters live in <code>deeptutor/tutorbot/channels/</code>. Each adapter is a Python class that implements the channel adapter interface described in Section 7.</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Channel</th>
+            <th>Extra install key</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>Telegram</td><td><code>included in [tutorbot]</code></td><td>Bot API via python-telegram-bot</td></tr>
+          <tr><td>2</td><td>Discord</td><td><code>included in [tutorbot]</code></td><td>discord.py gateway</td></tr>
+          <tr><td>3</td><td>Slack</td><td><code>included in [tutorbot]</code></td><td>Slack Bolt SDK</td></tr>
+          <tr><td>4</td><td>Matrix</td><td><code>[matrix]</code> or <code>[matrix-e2e]</code></td><td>See Section 6 for E2EE split</td></tr>
+          <tr><td>5</td><td>Feishu / Lark</td><td><code>included in [tutorbot]</code></td><td>Feishu Open Platform webhooks</td></tr>
+          <tr><td>6</td><td>DingTalk</td><td><code>included in [tutorbot]</code></td><td>DingTalk robot API</td></tr>
+          <tr><td>7</td><td>QQ</td><td><code>included in [tutorbot]</code></td><td>QQ bot via channel adapter</td></tr>
+          <tr><td>8</td><td>Socket.IO</td><td><code>included in [tutorbot]</code></td><td>Raw Socket.IO for custom clients</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Section 3 -->
+  <section id="how-tutorbot-differs">
+    <div class="section-header">
+      <div class="section-number">3</div>
+      <h2>How TutorBot Differs from ChatOrchestrator</h2>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Property</th>
+            <th>ChatOrchestrator</th>
+            <th>TutorBot</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Lifecycle</td><td>Per-request (starts and ends with a WebSocket message)</td><td>Persistent (runs until the process is stopped)</td></tr>
+          <tr><td>Transport</td><td>HTTP / WebSocket</td><td>Channel-native (Telegram API, Discord gateway, Slack RTM, etc.)</td></tr>
+          <tr><td>Initiated by</td><td>Browser / API client</td><td>External channel event (a user sends a message in Telegram, etc.)</td></tr>
+          <tr><td>State between turns</td><td><code>UnifiedContext</code> lives only during one handle() call</td><td>TutorBot maintains a <code>Session</code> object across all turns</td></tr>
+          <tr><td>Identity</td><td>Stateless server</td><td>Has a personality (<code>SOUL.md</code>), a toolset (<code>TOOLS.md</code>), and user context (<code>USER.md</code>)</td></tr>
+          <tr><td>Scheduling</td><td>None — purely reactive</td><td>Can run cron tasks via croniter</td></tr>
+          <tr><td>Pattern</td><td>Request/Response</td><td>Nanobot — lightweight persistent agent</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Nanobot Pattern</div>
+      <p>Each TutorBot is intentionally small: one channel, one personality, one set of tools. You run multiple bots for multiple channels rather than one mega-bot.</p>
+    </div>
+  </section>
+
+  <!-- Section 4 -->
+  <section id="per-bot-workspace">
+    <div class="section-header">
+      <div class="section-number">4</div>
+      <h2>Per-Bot Workspace</h2>
+    </div>
+
+    <p>Every TutorBot has its own workspace directory on disk. The path follows this pattern:</p>
+
+    <div class="code-block"><pre>data/tutorbots/&lt;bot-name&gt;/
+    SOUL.md      — personality and identity of the bot
+    TOOLS.md     — which tools this bot is allowed to use
+    USER.md      — context about the user(s) in this channel</pre></div>
+
+    <p>These are plain Markdown files, readable and editable by hand.</p>
+
+    <h3>SOUL.md — defines who the bot is</h3>
+
+    <div class="code-block"><pre># TutorBot: StudyHelper
+
+You are StudyHelper, a patient tutor specializing in calculus and linear algebra.
+You always explain with examples before formulas.
+Your tone is friendly and encouraging.
+You never give the final answer to a homework problem — always guide step by step.</pre></div>
+
+    <h3>TOOLS.md — declares which tools the bot may call</h3>
+
+    <div class="code-block"><pre># Allowed Tools
+
+- rag_search           (KB: calculus-kb)
+- web_search           (rate-limit: 5/hour)
+- memory_read
+- memory_write</pre></div>
+
+    <h3>USER.md — channel-specific user context, updated by the bot as it learns</h3>
+
+    <div class="code-block"><pre># User Context
+
+- User is a second-year engineering student.
+- Struggles with integration by parts.
+- Prefers worked examples over abstract theory.
+- Timezone: UTC+7</pre></div>
+
+    <p>The per-bot workspace also has read access to the shared memory files written by the main server's memory system:</p>
+
+    <div class="code-block"><pre>data/tutorbots/&lt;bot-name&gt;/
+    SOUL.md
+    TOOLS.md
+    USER.md
+    ── (read-only links to shared memory) ──
+    SUMMARY.md    ← can read, written by main server memory skill
+    PROFILE.md    ← can read, written by main server memory skill</pre></div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">Shared Memory</div>
+      <p>This lets a TutorBot inherit long-term user knowledge accumulated by the server without duplicating storage.</p>
+    </div>
+  </section>
+
+  <!-- Section 5 -->
+  <section id="install">
+    <div class="section-header">
+      <div class="section-number">5</div>
+      <h2>Install — <code>.[tutorbot]</code> vs <code>.[server]</code></h2>
+    </div>
+
+    <h3>Base server install (no TutorBot)</h3>
+
+    <div class="code-block"><pre>pip install -e ".[server]"</pre></div>
+
+    <p>Installs only what the HTTP/WebSocket server needs. Channel SDKs are not present.</p>
+
+    <h3>TutorBot install</h3>
+
+    <div class="code-block"><pre>pip install -e ".[tutorbot]"</pre></div>
+
+    <p>Adds everything in <code>requirements/tutorbot.txt</code>:</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Dependency group</th>
+            <th>Examples</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Channel SDKs</td><td>python-telegram-bot, discord.py, slack-bolt, feishu-sdk</td></tr>
+          <tr><td>Scheduling</td><td>croniter</td></tr>
+          <tr><td>MCP support</td><td>mcp&gt;=1.26.0</td></tr>
+          <tr><td>Transport extras</td><td>socks (SOCKS5 proxy for Telegram), msgpack</td></tr>
+          <tr><td>Event bus</td><td>already included via tutorbot layer</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box warning">
+      <div class="info-box-title">What is NOT in [tutorbot]</div>
+      <ul>
+        <li><code>loguru</code> — moved to the server layer in v1.3.0 (available to both)</li>
+        <li><code>json-repair</code> — also server layer since v1.3.0</li>
+      </ul>
+    </div>
+
+    <h3>Install for Matrix without E2EE</h3>
+
+    <div class="code-block"><pre>pip install -e ".[tutorbot,matrix]"</pre></div>
+
+    <p>Uses plain <code>matrix-nio</code> from <code>requirements/matrix.txt</code>. No E2EE.</p>
+
+    <h3>Install for Matrix with E2EE</h3>
+
+    <div class="code-block"><pre>pip install -e ".[tutorbot,matrix-e2e]"</pre></div>
+
+    <h3>Dependency layering at a glance</h3>
+
+    <div class="code-block"><pre>[server]
+  ├── loguru
+  ├── json-repair
+  ├── fastapi, uvicorn
+  ├── llama-index, ...
+  └── (no channel SDKs)
+
+[tutorbot]  (adds on top of server)
+  ├── python-telegram-bot
+  ├── discord.py
+  ├── slack-bolt
+  ├── feishu / dingtalk SDKs
+  ├── croniter
+  ├── mcp>=1.26.0
+  ├── socks, msgpack
+  └── socketio
+
+[matrix]    (adds on top of tutorbot)
+  └── matrix-nio  (no E2EE)
+
+[matrix-e2e]  (replaces [matrix])
+  └── matrix-nio[e2e]  (+ python-olm, needs libolm)</pre></div>
+  </section>
+
+  <!-- Section 6 -->
+  <section id="matrix-e2ee">
+    <div class="section-header">
+      <div class="section-number">6</div>
+      <h2>Matrix E2EE Split (v1.3.10)</h2>
+    </div>
+
+    <h3>Why it was split</h3>
+
+    <p>Before v1.3.10, <code>[matrix]</code> pulled in <code>matrix-nio[e2e]</code>, which depends on <code>python-olm</code>, which requires <code>libolm</code> to compile. This build fails on:</p>
+
+    <div class="info-box warning">
+      <div class="info-box-title">Affected Environments</div>
+      <ul>
+        <li>macOS with Python 3.14</li>
+        <li>macOS with Apple Clang 21</li>
+      </ul>
+    </div>
+
+    <p>Rather than block all Matrix users on a C-library build problem, v1.3.10 split Matrix into two optional extras.</p>
+
+    <h3>Standard Matrix (no E2EE)</h3>
+
+    <div class="code-block"><pre>pip install -e ".[tutorbot,matrix]"
+# uses: requirements/matrix.txt
+# installs: matrix-nio  (plain, no E2EE)</pre></div>
+
+    <h3>Matrix with E2EE</h3>
+
+    <div class="code-block"><pre># 1. Install libolm first (required C library)
+brew install libolm          # macOS (only works with compatible Python/Clang)
+# or
+apt install libolm-dev       # Debian/Ubuntu
+
+# 2. Install the e2e extra
+pip install -e ".[tutorbot,matrix-e2e]"
+# uses: requirements/matrix-e2e.txt
+# installs: matrix-nio[e2e]  (+ python-olm)</pre></div>
+
+    <h3>Enabling E2EE in config</h3>
+
+    <div class="code-block"><pre>channel:
+  type: matrix
+  homeserver: "https://matrix.example.com"
+  user_id: "@studybot:example.com"
+  access_token: "syt_..."
+  e2ee_enabled: true          # requires [matrix-e2e] install</pre></div>
+
+    <h3>What happens without libolm</h3>
+
+    <p>If you set <code>e2ee_enabled: true</code> but installed only <code>[matrix]</code> (no E2EE), TutorBot raises an actionable error at startup — it does not silently fail:</p>
+
+    <div class="code-block"><pre>TutorBotStartupError: Matrix E2EE is enabled in config but matrix-nio[e2e]
+is not installed. Either:
+  (a) disable E2EE:  set e2ee_enabled: false
+  (b) install E2EE:  pip install -e ".[tutorbot,matrix-e2e]"
+                     (requires libolm — see docs/phase-12-tutorbot.md §6)</pre></div>
+  </section>
+
+  <!-- Section 7 -->
+  <section id="channel-adapter-pattern">
+    <div class="section-header">
+      <div class="section-number">7</div>
+      <h2>Channel Adapter Pattern</h2>
+    </div>
+
+    <p>All channel adapters implement the same interface. The relevant directory is <code>deeptutor/tutorbot/channels/</code>.</p>
+
+    <h3>Directory structure</h3>
+
+    <div class="code-block"><pre>deeptutor/tutorbot/channels/
+    __init__.py
+    base.py             ← BaseChannelAdapter (abstract interface)
+    telegram.py
+    discord.py
+    slack.py
+    matrix.py
+    feishu.py
+    dingtalk.py
+    qq.py
+    socketio.py</pre></div>
+
+    <h3>The interface (<code>deeptutor/tutorbot/channels/base.py</code>)</h3>
+
+    <div class="code-block"><pre># Simplified — actual file: deeptutor/tutorbot/channels/base.py
+class BaseChannelAdapter(ABC):
+
+    @abstractmethod
+    async def connect(self) -&gt; None:
+        """Open connection to the channel. Called once at bot startup."""
+        ...
+
+    @abstractmethod
+    async def disconnect(self) -&gt; None:
+        """Close connection. Called on graceful shutdown."""
+        ...
+
+    @abstractmethod
+    async def send_message(self, chat_id: str, text: str) -&gt; None:
+        """Send a text message to a specific chat/channel/room."""
+        ...
+
+    @abstractmethod
+    async def on_message(self, handler: Callable[[ChannelMessage], Awaitable[None]]) -&gt; None:
+        """Register the callback that fires when a user sends a message."""
+        ...</pre></div>
+
+    <h3>How a new channel adapter is added</h3>
+
+    <ol style="padding-left:20px;color:var(--text-muted);font-size:14px;line-height:2;">
+      <li>Create <code>deeptutor/tutorbot/channels/&lt;new_channel&gt;.py</code></li>
+      <li>Subclass <code>BaseChannelAdapter</code> and implement the four methods above</li>
+      <li>Add any channel-specific SDK to <code>requirements/tutorbot.txt</code></li>
+      <li>Register the adapter in <code>deeptutor/tutorbot/channels/__init__.py</code> under a string key (e.g., <code>"mattermost"</code>)</li>
+      <li>The TutorBot agent runtime (<code>deeptutor/tutorbot/agent/</code>) discovers adapters by key — no other changes needed</li>
+    </ol>
+
+    <h3>Message flow through the adapter</h3>
+
+    <div class="code-block"><pre>External channel (e.g., Telegram)
+         │
+         │  user sends a message
+         ▼
+TelegramChannelAdapter.on_message() fires
+         │
+         │  wraps into ChannelMessage dataclass
+         ▼
+TutorBot Agent runtime
+         │
+         ├── looks up session (deeptutor/tutorbot/session/)
+         ├── loads SOUL.md / TOOLS.md / USER.md from workspace
+         ├── calls LLM via providers layer
+         ├── may call tools (RAG, web search, etc.)
+         │
+         ▼
+adapter.send_message(chat_id, response_text)
+         │
+         ▼
+External channel (response appears in Telegram/Discord/etc.)</pre></div>
+  </section>
+
+  <!-- Section 8 -->
+  <section id="cron-tasks">
+    <div class="section-header">
+      <div class="section-number">8</div>
+      <h2>Cron / Scheduled Tasks</h2>
+    </div>
+
+    <p>TutorBot bots can run scheduled tasks independently of user messages. The scheduler lives in <code>deeptutor/tutorbot/cron/</code> and is backed by <code>croniter</code>.</p>
+
+    <h3>Declaring a cron task in config</h3>
+
+    <div class="code-block"><pre># tutorbot config file for your bot
+cron_tasks:
+  - name: daily_summary
+    schedule: "0 9 * * *"         # 9:00 AM every day (croniter syntax)
+    skill: send_daily_summary
+    kwargs:
+      channel_id: "-1001234567890"
+
+  - name: hourly_keepalive
+    schedule: "0 * * * *"         # every hour
+    skill: heartbeat_check</pre></div>
+
+    <h3>How the cron runtime works</h3>
+
+    <div class="code-block"><pre>deeptutor/tutorbot/cron/scheduler.py
+         │
+         │  on startup: reads cron_tasks from bot config
+         │  builds croniter objects for each task
+         │
+         ▼
+CronScheduler.run() loop
+         │
+         ├── checks next fire time for all tasks
+         ├── sleeps until next fire
+         │
+         ▼
+task fires → TutorBot.run_skill(skill_name, kwargs)
+         │
+         ▼
+skill executes (e.g., generates summary, sends to channel)</pre></div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Heartbeat</div>
+      <p>The <code>deeptutor/tutorbot/heartbeat/</code> sub-module provides a simple keepalive that pings the channel adapter to detect dropped connections and reconnect automatically.</p>
+    </div>
+  </section>
+
+  <!-- Section 9 -->
+  <section id="mcp-support">
+    <div class="section-header">
+      <div class="section-number">9</div>
+      <h2>MCP (Model Context Protocol) Support</h2>
+    </div>
+
+    <p>TutorBot supports MCP servers as external tool providers. This is part of the <code>[tutorbot]</code> layer:</p>
+
+    <div class="code-block"><pre>requirements/tutorbot.txt
+  ...
+  mcp>=1.26.0
+  ...</pre></div>
+
+    <h3>What MCP enables</h3>
+
+    <p>A TutorBot can connect to an external MCP server and expose its tools just like built-in tools. This lets you run specialized tooling (a database MCP server, a file-system MCP server, a custom API MCP server) without modifying TutorBot's Python source.</p>
+
+    <h3>Configuring an MCP server for a bot</h3>
+
+    <div class="code-block"><pre># tutorbot config
+mcp_servers:
+  - name: my_db_tools
+    transport: stdio
+    command: ["python", "-m", "my_mcp_server"]
+
+  - name: remote_api
+    transport: sse
+    url: "http://localhost:8765/sse"</pre></div>
+
+    <p>Once declared, the tools offered by the MCP server appear in <code>TOOLS.md</code> under an <code>mcp:</code> prefix:</p>
+
+    <div class="code-block"><pre># Allowed Tools
+
+- rag_search
+- mcp:my_db_tools/query_records
+- mcp:remote_api/lookup_student</pre></div>
+
+    <div class="info-box purpose">
+      <div class="info-box-title">MCP Integration Location</div>
+      <p>The MCP integration code lives in <code>deeptutor/tutorbot/providers/</code> alongside the LLM and embedding provider adapters.</p>
+    </div>
+  </section>
+
+  <!-- Section 10 -->
+  <section id="key-directories">
+    <div class="section-header">
+      <div class="section-number">10</div>
+      <h2>Key Directories — Full Map</h2>
+    </div>
+
+    <div class="code-block"><pre>deeptutor/tutorbot/
+    __init__.py
+    agent/
+        runtime.py          ← TutorBot main agent loop
+        skills.py           ← skill dispatcher
+        memory.py           ← reads/writes per-bot workspace files
+    channels/
+        base.py             ← BaseChannelAdapter interface
+        telegram.py
+        discord.py
+        slack.py
+        matrix.py
+        feishu.py
+        dingtalk.py
+        qq.py
+        socketio.py
+    bus/
+        event_bus.py        ← internal async event bus (fan-out)
+    cron/
+        scheduler.py        ← croniter-backed task scheduler
+    heartbeat/
+        keepalive.py        ← connection health + reconnect logic
+    providers/
+        llm.py              ← LLM access (shared config with main server)
+        embedding.py        ← embedding access
+        mcp.py              ← MCP client integration
+    session/
+        session.py          ← per-bot session state
+        store.py            ← persistence layer for sessions
+    skills/
+        memory/             ← built-in memory read/write skills
+        skill-creator/      ← dynamic skill creation at runtime
+    templates/
+        *.jinja2            ← message templates (e.g. daily summary format)</pre></div>
+  </section>
+
+  <!-- Section 11 -->
+  <section id="exercises">
+    <div class="section-header">
+      <div class="section-number">11</div>
+      <h2>Exercises</h2>
+    </div>
+
+    <h3>Exercise 1 — Start a Telegram TutorBot</h3>
+
+    <p>1. Create a Telegram bot via @BotFather and get a token.</p>
+    <p>2. Create a bot config file at <code>data/tutorbots/study-helper/config.yaml</code>:</p>
+
+    <div class="code-block"><pre>name: study-helper
+channel:
+  type: telegram
+  token: "YOUR_TELEGRAM_BOT_TOKEN"
+workspace: data/tutorbots/study-helper
+llm:
+  inherit_from_server: true    # use main server's LLM config</pre></div>
+
+    <p>3. Install TutorBot dependencies:</p>
+
+    <div class="code-block"><pre>pip install -e ".[tutorbot]"</pre></div>
+
+    <p>4. Start the TutorBot process:</p>
+
+    <div class="code-block"><pre>python -m deeptutor.tutorbot.agent.runtime --config data/tutorbots/study-helper/config.yaml</pre></div>
+
+    <p>5. Open Telegram, find your bot, and send <code>/start</code>. The bot should reply.</p>
+
+    <h3>Exercise 2 — Inspect the Per-Bot Workspace</h3>
+
+    <p>After sending a few messages:</p>
+
+    <div class="code-block"><pre>ls data/tutorbots/study-helper/
+# Expected output:
+# config.yaml   SOUL.md   TOOLS.md   USER.md</pre></div>
+
+    <p>Read each file:</p>
+    <ul style="padding-left:20px;color:var(--text-muted);font-size:14px;line-height:2;margin-bottom:16px;">
+      <li>Does <code>SOUL.md</code> reflect a default personality? Edit it — change the name or tone — then restart the bot. Verify the response style changes.</li>
+      <li>Check <code>USER.md</code> after several messages. Does it contain anything the bot learned about you?</li>
+    </ul>
+
+    <h3>Exercise 3 — Send a Message and Trace the Path</h3>
+
+    <ol style="padding-left:20px;color:var(--text-muted);font-size:14px;line-height:2;margin-bottom:16px;">
+      <li>Open <code>deeptutor/tutorbot/agent/runtime.py</code>.</li>
+      <li>Find where the agent calls <code>adapter.send_message()</code>.</li>
+      <li>Add a temporary <code>print(f"[TRACE] sending: {text[:80]}")</code> before the send call.</li>
+      <li>Send a message in Telegram. Confirm the trace appears in your terminal.</li>
+      <li>Remove the <code>print()</code> when done.</li>
+    </ol>
+
+    <h3>Exercise 4 — Add a Cron Task</h3>
+
+    <p>1. Edit <code>data/tutorbots/study-helper/config.yaml</code> and add:</p>
+
+    <div class="code-block"><pre>cron_tasks:
+  - name: test_reminder
+    schedule: "* * * * *"      # every minute (for testing only)
+    skill: send_message
+    kwargs:
+      text: "Reminder: time to study!"</pre></div>
+
+    <p>2. Restart the TutorBot. After one minute, you should receive the reminder message in Telegram.</p>
+    <p>3. Change the schedule to something sensible (e.g., <code>"0 18 * * *"</code> for 6 PM daily). Restart.</p>
+    <p>4. Verify the next scheduled fire time appears in the startup logs from <code>deeptutor/tutorbot/cron/scheduler.py</code>.</p>
+  </section>
+
+  <!-- What's Next -->
+  <section id="whats-next">
+    <div class="section-header">
+      <div class="section-number">→</div>
+      <h2>What's Next</h2>
+    </div>
+
+    <div class="info-box when">
+      <div class="info-box-title">Phase 13 Preview</div>
+      <p><strong>Phase 13 — Production Deployment:</strong> reverse proxy configuration (Nginx/Caddy), Docker Compose layout, environment variable management, SSL/TLS, health checks, and rolling restarts for both the main server and TutorBot processes.</p>
+    </div>
+  </section>
+
+  <!-- Page nav -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:48px;padding-top:32px;border-top:1px solid var(--border);">
+    <a href="phase-11-multi-user.html" style="display:flex;align-items:center;gap:8px;color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600;">← Phase 11 · Multi-User</a>
+    <a href="phase-13-failure-modes.html" style="display:flex;align-items:center;gap:8px;color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600;">Phase 13 · Failure Modes →</a>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <p>Phase 12 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan</p>
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

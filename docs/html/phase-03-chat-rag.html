@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 03 — Chat + RAG | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item active">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 03 · Beginner · ~3 hours</div>
+    <h1 class="hero-title">Chat + RAG: How Answers Work</h1>
+    <p class="hero-subtitle">Understand how a user message becomes an answer — and how your uploaded documents are used to ground that answer.</p>
+  </div>
+
+  <section id="journey">
+    <h2>1. The Journey of a Message</h2>
+    <div class="code-block"><pre>User sends message
+       │
+       ▼
+  WebSocket  (/api/v1/ws)
+       │
+       ▼
+ ChatOrchestrator.handle()
+       │
+       ├── reads context.active_capability
+       │   (or defaults to "chat")
+       │
+       ▼
+  Capability.run(context)
+       │
+       ▼
+  Agentic loop (think → act → observe → respond)
+       │
+       ├── may call rag_tool.rag_search()
+       │          └── RAGService.search()
+       │                 └── LlamaIndex pipeline
+       │                        └── vector similarity search
+       │
+       ▼
+  StreamBus → WebSocket → Browser</pre></div>
+  </section>
+
+  <section id="unified-context">
+    <h2>2. UnifiedContext: The Single Dataclass</h2>
+    <p>Every function in DeepTutor receives the same object: <code>UnifiedContext</code>.</p>
+    <div class="code-block"><pre># deeptutor/core/context.py (simplified)
+@dataclass
+class UnifiedContext:
+    message: str              # the user's raw message
+    session_id: str           # which conversation
+    active_capability: str    # which capability to use
+    knowledge_base: str       # which KB to search
+    config_overrides: dict    # per-turn settings
+    history: list             # chat history
+    attachments: list         # uploaded files
+    user_id: str              # for multi-user mode</pre></div>
+    <div class="info-box">
+      <strong>Why one dataclass?</strong> No parameter soup. Every tool and capability receives the same object. If you add a field to <code>UnifiedContext</code>, every part of the system can use it immediately.
+    </div>
+  </section>
+
+  <section id="orchestrator">
+    <h2>3. ChatOrchestrator: The Router</h2>
+    <p>File: <code>deeptutor/runtime/orchestrator.py</code></p>
+    <p>The orchestrator does three things: resolves the capability name, fetches it from the registry, and yields StreamEvents as the capability runs.</p>
+    <div class="code-block"><pre># Simplified from deeptutor/runtime/orchestrator.py
+class ChatOrchestrator:
+    async def handle(self, context: UnifiedContext) -> AsyncIterator[StreamEvent]:
+        cap_name = context.active_capability or "chat"
+        capability = self._cap_registry.get(cap_name)
+        async for event in capability.run(context):
+            yield event</pre></div>
+    <div class="info-box">
+      The orchestrator does <strong>not</strong> know about RAG, tools, or LLMs. It only routes. This is a deliberate design choice — the orchestrator stays simple so it never needs to change when capabilities are added.
+    </div>
+  </section>
+
+  <section id="agentic-loop">
+    <h2>4. The Agentic Loop</h2>
+    <p>The <code>chat</code> capability (and every other capability) runs through four stages:</p>
+    <div class="flowchart">
+      <div class="flow-node">THINKING<br><small>LLM reads message + history, decides what to do</small></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">ACTING<br><small>Calls tools (rag_tool, web_search, etc.) if needed</small></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">OBSERVING<br><small>Reads tool results</small></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">RESPONDING<br><small>Generates final answer, streams to browser</small></div>
+    </div>
+    <div class="info-box">
+      Stage token budgets are defined in <code>agents.yaml</code>, not hardcoded in Python. This lets you tune behavior without touching source code.
+    </div>
+  </section>
+
+  <section id="answer-now">
+    <h2>5. Answer Now Fast-Path</h2>
+    <p>Every capability has a bypass for when the user wants an immediate answer:</p>
+    <table>
+      <thead><tr><th>Path</th><th>Stages</th><th>Latency</th></tr></thead>
+      <tbody>
+        <tr><td>Normal</td><td>think → act → observe → respond</td><td>~3–10s</td></tr>
+        <tr><td>Answer Now</td><td>→ respond immediately</td><td>~1s</td></tr>
+      </tbody>
+    </table>
+    <p>Triggered by <code>context.config_overrides["answer_now_context"]</code> being set. Each capability implements its own jump — <code>deep_solve</code> jumps to writing, <code>deep_question</code> jumps to generation, etc.</p>
+  </section>
+
+  <section id="how-rag-works">
+    <h2>6. How RAG Works</h2>
+    <p>RAG = Retrieval-Augmented Generation. Instead of relying on the LLM's training data, DeepTutor retrieves real passages from your documents and injects them into the prompt.</p>
+
+    <h3>The Pipeline</h3>
+    <div class="flowchart">
+      <div class="flow-node">You upload documents<br><small>chunked + embedded → vector index stored in data/knowledge_bases/</small></div>
+      <div class="flow-arrow">↓ later</div>
+      <div class="flow-node">User asks a question<br><small>question embedded with same model</small></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node">Cosine similarity search<br><small>finds top-K most relevant chunks</small></div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" style="background:var(--primary);color:#fff">LLM answers using those chunks<br><small>grounded in your documents, not hallucination</small></div>
+    </div>
+
+    <h3>Key Files</h3>
+    <table>
+      <thead><tr><th>File</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td><code>deeptutor/tools/rag_tool.py</code></td><td>Tool wrapper — thin interface for capabilities</td></tr>
+        <tr><td><code>deeptutor/services/rag/service.py</code></td><td>RAGService — unified entry point</td></tr>
+        <tr><td><code>deeptutor/services/rag/factory.py</code></td><td>Creates the LlamaIndex pipeline</td></tr>
+        <tr><td><code>deeptutor/services/rag/smart_retriever.py</code></td><td>Handles retrieval logic</td></tr>
+        <tr><td><code>deeptutor/services/rag/index_versioning.py</code></td><td>Versioned KB indexes (v1.3.0)</td></tr>
+        <tr><td><code>deeptutor/services/rag/embedding_signature.py</code></td><td>Tracks which model built each index</td></tr>
+      </tbody>
+    </table>
+
+    <h3>What rag_search() Returns</h3>
+    <div class="code-block"><pre>{
+    "results": [
+        {
+            "text": "...the relevant passage...",
+            "score": 0.87,
+            "source": "my-document.pdf",
+            "page": 12
+        }
+    ],
+    "kb_name": "my-kb",
+    "query": "what is recursion"
+}</pre></div>
+  </section>
+
+  <section id="versioned-indexes">
+    <h2>7. Versioned KB Indexes (v1.3.0)</h2>
+    <p>Before v1.3.0, switching embedding models would corrupt your index. Now each index is versioned by its embedding signature:</p>
+    <div class="code-block"><pre>data/knowledge_bases/
+  my-kb/
+    raw/              ← your original documents
+    version-1/
+      meta.json       ← embedding model, dimensions, status
+      index files…
+    version-2/
+      meta.json       ← different embedding model
+      index files…</pre></div>
+    <div class="info-box">
+      When you change <code>EMBEDDING_MODEL</code>, DeepTutor creates a new version instead of overwriting. Switch back → it reuses the existing version. No ready version → <code>rag_tool</code> returns <code>needs_reindex</code> instead of failing silently.
+    </div>
+  </section>
+
+  <section id="stream-bus">
+    <h2>8. StreamBus: Real-Time Streaming</h2>
+    <div class="code-block"><pre>Capability produces tokens
+         │
+         ▼
+    StreamBus (async fan-out)
+         │
+    ┌────┴────┐
+    │         │
+    ▼         ▼
+WebSocket   Any other subscriber
+(browser)  (TutorBot, logging…)</pre></div>
+    <div class="info-box">
+      Each <code>StreamEvent</code> has a <code>seq</code> counter. If the WebSocket drops, the browser reconnects and resumes from the last <code>seq</code> it received — no tokens are lost.
+    </div>
+  </section>
+
+  <section id="reading-order">
+    <h2>9. Reading the Source: Where to Start</h2>
+    <div class="file-list">
+      <div class="file-item"><span class="file-icon">①</span><code>deeptutor/core/context.py</code> — understand UnifiedContext</div>
+      <div class="file-item"><span class="file-icon">②</span><code>deeptutor/runtime/orchestrator.py</code> — understand routing</div>
+      <div class="file-item"><span class="file-icon">③</span><code>deeptutor/capabilities/chat.py</code> — simplest capability</div>
+      <div class="file-item"><span class="file-icon">④</span><code>deeptutor/tools/rag_tool.py</code> — the tool interface</div>
+      <div class="file-item"><span class="file-icon">⑤</span><code>deeptutor/services/rag/service.py</code> — actual retrieval logic (focus on search() method)</div>
+    </div>
+  </section>
+
+  <section id="exercises">
+    <h2>10. Exercises</h2>
+    <div class="info-box">
+      <strong>Exercise 1 — Trace a message:</strong> Open <code>orchestrator.py</code>. Find where the capability is fetched. Add a <code>print()</code> or breakpoint. Send a message. Confirm the capability name printed matches what you expected.
+    </div>
+    <div class="info-box">
+      <strong>Exercise 2 — RAG in action:</strong> Create a KB, upload a PDF, ask about its content. Watch the backend logs — can you see <code>rag_tool</code> fire?
+    </div>
+    <div class="info-box">
+      <strong>Exercise 3 — Read the result:</strong> Add a temporary <code>print(result)</code> in <code>rag_tool.py</code> after <code>rag_search</code> returns. What does the result look like for a real query?
+    </div>
+    <div class="info-box">
+      <strong>Exercise 4 — Answer Now signal:</strong> Find the condition in <code>orchestrator.py</code> that checks for <code>answer_now_context</code>. How does the capability receive this signal?
+    </div>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-02-install.html" class="nav-btn nav-btn-prev">← Phase 02: Install &amp; First Run</a>
+    <a href="phase-04-tools.html" class="nav-btn nav-btn-next">Phase 04: Tools Layer →</a>
+  </div>
+
+  <footer>
+    Phase 03 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>

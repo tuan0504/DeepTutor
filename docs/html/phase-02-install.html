@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phase 02 — Install & First Run | DeepTutor Learning</title>
+  <link rel="stylesheet" href="../../android-compose/Docs/html/styles/main.css">
+</head>
+<body>
+
+<aside>
+  <div class="sidebar-header">
+    <div class="sidebar-logo">DeepTutor</div>
+    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+  </div>
+  <nav>
+    <div class="nav-section">Beginner</div>
+    <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
+    <a href="phase-02-install.html" class="nav-item active">02 · Install &amp; First Run</a>
+    <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
+    <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
+    <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
+    <div class="nav-section">Intermediate</div>
+    <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
+    <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
+    <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
+    <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
+    <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
+    <div class="nav-section">Senior</div>
+    <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
+    <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
+    <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
+    <a href="phase-14-design-judgment.html" class="nav-item">14 · Design Judgment</a>
+  </nav>
+</aside>
+
+<main>
+
+  <div class="hero">
+    <div class="hero-badge">Phase 02 · Beginner · ~3 hours</div>
+    <h1 class="hero-title">Install &amp; First Run</h1>
+    <p class="hero-subtitle">Run DeepTutor locally and send your first chat message. Watch the logs — the architecture becomes real when you see it move.</p>
+  </div>
+
+  <section id="prereqs">
+    <h2>Prerequisites</h2>
+    <table>
+      <thead><tr><th>Requirement</th><th>Version</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Python</td><td>≥ 3.11</td><td><code>match</code> statements + asyncio features used throughout</td></tr>
+        <tr><td>Node.js</td><td>≥ 18</td><td>Frontend (Next.js)</td></tr>
+        <tr><td>Git</td><td>any</td><td>Clone the repo</td></tr>
+        <tr><td>LLM API key</td><td>any</td><td>OpenAI, Anthropic, Ollama, etc.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="option-a">
+    <h2>Option A — Local Python <span class="badge badge-green">Recommended for Learning</span></h2>
+    <p>Best for learning because you can read code and set breakpoints while it runs.</p>
+
+    <h3>Step 1 — Clone</h3>
+    <div class="code-block"><pre>git clone https://github.com/tuan0504/DeepTutor.git
+cd DeepTutor</pre></div>
+
+    <h3>Step 2 — Create a Virtual Environment</h3>
+    <div class="code-block"><pre>python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate</pre></div>
+
+    <h3>Step 3 — Install Server Extras</h3>
+    <div class="code-block"><pre>pip install -e ".[server]"</pre></div>
+    <div class="info-box">
+      <strong>[server]</strong> includes <strong>[cli]</strong> (RAG, document parsing, LLM SDKs) + FastAPI, uvicorn, WebSocket.<br>
+      Do <strong>not</strong> install <code>.[all]</code> yet — it adds TutorBot channels, Matrix, math animator. Learn the core first.
+    </div>
+
+    <h3>Step 4 — Create <code>.env</code></h3>
+    <div class="code-block"><pre>cp .env.example .env
+# edit .env with your API keys</pre></div>
+    <p>Minimum working <code>.env</code>:</p>
+    <div class="code-block"><pre># Required — pick your LLM provider
+LLM_PROVIDER=openai
+LLM_BASE_URL=https://api.openai.com/v1
+API_KEY=sk-...
+
+# Embedding (can use same OpenAI key)
+EMBEDDING_PROVIDER=openai
+EMBEDDING_HOST=https://api.openai.com/v1/embeddings
+EMBEDDING_MODEL=text-embedding-3-small
+
+# Optional — leave defaults for local dev
+AUTH_ENABLED=false
+ENVIRONMENT=development</pre></div>
+    <div class="info-box">
+      <strong>v1.3.0 breaking change:</strong> <code>EMBEDDING_HOST</code> must be the <strong>full endpoint URL</strong> ending in <code>/embeddings</code>, not just the base URL.
+    </div>
+
+    <h3>Step 5 — Start Backend</h3>
+    <div class="code-block"><pre>deeptutor serve
+# or: uvicorn deeptutor.app:app --reload</pre></div>
+    <p>Backend starts at <code>http://localhost:8000</code>.</p>
+
+    <h3>Step 6 — Start Frontend</h3>
+    <div class="code-block"><pre>cd web
+npm install
+npm run dev</pre></div>
+    <p>Frontend starts at <code>http://localhost:3000</code>.</p>
+
+    <h3>Step 7 — Open the App &amp; Send a Message</h3>
+    <p>Go to <code>http://localhost:3000</code>. Type anything and press Enter. Watch the backend terminal — you will see the full flow in real time.</p>
+  </section>
+
+  <section id="option-b">
+    <h2>Option B — Docker Compose <span class="badge badge-yellow">Fastest Start</span></h2>
+    <div class="code-block"><pre>cp .env.example .env
+# edit .env with your API keys
+docker compose up</pre></div>
+    <p>Open <code>http://localhost:3000</code>. Use this for quick demos. Avoid it when learning — you can't easily set breakpoints in a container.</p>
+  </section>
+
+  <section id="option-c">
+    <h2>Option C — Remote Server Docker</h2>
+    <div class="code-block"><pre># Single-user (no auth)
+AUTH_ENABLED=false docker compose -f docker-compose.ghcr.yml up -d
+
+# Multi-user with auth
+AUTH_ENABLED=true
+CORS_ORIGIN=https://your-domain.com
+docker compose -f docker-compose.ghcr.yml up -d</pre></div>
+    <div class="info-box">
+      <strong>CORS rule (v1.3.10):</strong> <code>AUTH_ENABLED=false</code> → no CORS config needed. <code>AUTH_ENABLED=true</code> → you <strong>must</strong> set <code>CORS_ORIGIN</code> or <code>CORS_ORIGINS</code>.
+    </div>
+  </section>
+
+  <section id="option-d">
+    <h2>Option D — CLI Only</h2>
+    <div class="code-block"><pre>pip install -e ".[cli]"
+deeptutor chat  # starts the REPL</pre></div>
+    <p>Useful for scripting or server environments without a browser.</p>
+  </section>
+
+  <section id="env-vars">
+    <h2>Key Environment Variables</h2>
+    <table>
+      <thead><tr><th>Variable</th><th>Default</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>LLM_PROVIDER</code></td><td>openai</td><td>Which LLM provider to use</td></tr>
+        <tr><td><code>LLM_BASE_URL</code></td><td>api.openai.com/v1</td><td>LLM endpoint</td></tr>
+        <tr><td><code>API_KEY</code></td><td>—</td><td>Your LLM API key</td></tr>
+        <tr><td><code>EMBEDDING_PROVIDER</code></td><td>openai</td><td>Embedding provider</td></tr>
+        <tr><td><code>EMBEDDING_HOST</code></td><td>—</td><td>Full embedding endpoint URL</td></tr>
+        <tr><td><code>AUTH_ENABLED</code></td><td>false</td><td>Enable multi-user authentication</td></tr>
+        <tr><td><code>ENVIRONMENT</code></td><td>development</td><td>Set <code>production</code> to block unsafe flags</td></tr>
+        <tr><td><code>DISABLE_SSL_VERIFY</code></td><td>false</td><td>For self-signed LLM endpoints (dev only)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Using Ollama (Local, Free)</h3>
+    <div class="code-block"><pre>LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=http://localhost:11434/v1
+API_KEY=ollama
+
+EMBEDDING_PROVIDER=openai_compatible
+EMBEDDING_HOST=http://localhost:11434/v1/embeddings
+EMBEDDING_MODEL=nomic-embed-text</pre></div>
+    <p>Pull models first: <code>ollama pull llama3.2</code> and <code>ollama pull nomic-embed-text</code>.</p>
+  </section>
+
+  <section id="verify">
+    <h2>Verify Your Installation</h2>
+    <div class="code-block"><pre># API health
+curl http://localhost:8000/health
+
+# CLI version
+deeptutor --version
+
+# Test suite
+pytest tests/ -x -q</pre></div>
+  </section>
+
+  <section id="what-to-notice">
+    <h2>Your First Chat — What to Notice</h2>
+    <p>When you send your first message, watch the backend logs. You will see:</p>
+    <div class="concept-grid">
+      <div class="concept-card">
+        <div class="concept-title">1. Capability selection</div>
+        <div class="concept-desc">Which of the 6 capabilities was picked for your message</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">2. Agentic loop</div>
+        <div class="concept-desc">think → act → observe → respond (you can count the steps)</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">3. Tool calls</div>
+        <div class="concept-desc">Did rag_tool or web_search fire? Why or why not?</div>
+      </div>
+      <div class="concept-card">
+        <div class="concept-title">4. StreamBus events</div>
+        <div class="concept-desc">Tokens being pushed to the browser in real time</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="exercises">
+    <h2>Exercises</h2>
+    <div class="info-box">
+      <strong>Exercise 1 — Confirm each layer:</strong> Open <code>http://localhost:8000/docs</code> (FastAPI Swagger). Does the frontend show up at port 3000? Can you see backend logs when you send a message?
+    </div>
+    <div class="info-box">
+      <strong>Exercise 2 — Change the LLM:</strong> Edit <code>.env</code> to point to a different provider (try Ollama if you have it). Restart the backend. Does chat still work?
+    </div>
+    <div class="info-box">
+      <strong>Exercise 3 — Read the logs:</strong> Send a message and identify: (a) which capability was chosen, (b) whether any tools were called, (c) how many streaming events were sent.
+    </div>
+    <div class="info-box">
+      <strong>Exercise 4 — CLI mode:</strong> Stop the web frontend. Run <code>deeptutor chat</code>. Ask the same question. Is the answer the same?
+    </div>
+  </section>
+
+  <section id="troubleshooting">
+    <h2>Common Problems</h2>
+    <table>
+      <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><code>ModuleNotFoundError: loguru</code></td><td>Use <code>pip install -e ".[server]"</code>, not <code>.[cli]</code></td></tr>
+        <tr><td>EMBEDDING_HOST errors</td><td>Use full URL: <code>https://api.openai.com/v1/embeddings</code></td></tr>
+        <tr><td>Port 3000 in use</td><td><code>npx kill-port 3000</code> then retry</td></tr>
+        <tr><td>CORS errors in browser</td><td>Set <code>AUTH_ENABLED=false</code> for local dev</td></tr>
+        <tr><td>UnicodeDecodeError (Windows)</td><td>Fixed in v1.3.0 — update your clone</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="page-nav">
+    <a href="phase-01-overview.html" class="nav-btn nav-btn-prev">← Phase 01: What Is DeepTutor?</a>
+    <a href="phase-03-chat-rag.html" class="nav-btn nav-btn-next">Phase 03: Chat + RAG →</a>
+  </div>
+
+  <footer>
+    Phase 02 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan
+  </footer>
+
+</main>
+
+<script src="../../android-compose/Docs/html/scripts/main.js"></script>
+</body>
+</html>
