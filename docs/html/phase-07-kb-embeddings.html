@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item active">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 07 · Intermediate · ~3 hours</div>
-    <h1 class="hero-title">Knowledge Base &amp; Embeddings</h1>
-    <p class="hero-subtitle">Understand how documents become searchable knowledge — from upload through chunking, embedding, versioned indexing, and retrieval.</p>
+    <div class="hero-tag">Phase 07 · Intermediate · ~3 hours</div>
+    <h1>Knowledge Base &amp; Embeddings</h1>
+    <p>Understand how documents become searchable knowledge — from upload through chunking, embedding, versioned indexing, and retrieval.</p>
   </div>
 
   <!-- 1. What a Knowledge Base Is -->
@@ -55,7 +54,7 @@
     <p>The KB name is whatever string you choose at creation time (e.g., <code>my-kb</code>, <code>legal-docs-2024</code>). It becomes both the directory name and the identifier used in every API call.</p>
 
     <p><strong>Key source files for this phase:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>File</th><th>Role</th></tr>
       </thead>
@@ -69,6 +68,7 @@
         <tr><td><code>deeptutor/services/rag/file_routing.py</code></td><td>Case-insensitive file type dispatch</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 2. The Full Pipeline -->
@@ -77,29 +77,27 @@
     <p>Every document follows this path before it can be searched:</p>
 
     <h3>Ingest Phase</h3>
-    <div class="flowchart">
-      <div class="flow-node"><strong>1. Upload</strong><br><small>POST /api/v1/knowledge/{kb_name}/upload — filename sanitized + normalized, file saved to data/knowledge_bases/{kb_name}/raw/</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>2. Route</strong><br><small>file_routing.py dispatches by extension (case-insensitive): .pdf → PDF loader, .docx → DOCX loader, .xlsx → XLSX loader, etc.</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>3. Chunk</strong><br><small>LlamaIndex splits each document into text nodes (chunk size + overlap from config)</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>4. Embed</strong><br><small>Each chunk → embedding provider → float vector; dimensions auto-discovered from provider's first response</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff"><strong>5. Index</strong><br><small>Vectors + text stored in LlamaIndex VectorStoreIndex. Written to data/knowledge_bases/{kb_name}/version-N/. meta.json written: embedding_model, dimensions, status</small></div>
+    <div class="code-block"><pre>1. UploadPOST /api/v1/knowledge/{kb_name}/upload — filename sanitized + normalized, file saved to data/knowledge_bases/{kb_name}/raw/</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>2. Route</strong><br><small>file_routing.py dispatches by extension (case-insensitive): .pdf → PDF loader, .docx → DOCX loader, .xlsx → XLSX loader, etc.</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>3. Chunk</strong><br><small>LlamaIndex splits each document into text nodes (chunk size + overlap from config)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>4. Embed</strong><br><small>Each chunk → embedding provider → float vector; dimensions auto-discovered from provider's first response</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>5. Index</strong><br><small>Vectors + text stored in LlamaIndex VectorStoreIndex. Written to data/knowledge_bases/{kb_name}/version-N/. meta.json written: embedding_model, dimensions, status</small></p>
     </div>
 
     <h3>Retrieval Phase</h3>
-    <div class="flowchart">
-      <div class="flow-node"><strong>6. Query arrives</strong><br><small>From rag_tool or direct API call</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>7. Version match</strong><br><small>index_versioning.py finds version-N whose meta.json matches the current EMBEDDING_MODEL. No match → return needs_reindex signal (not an error)</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>8. Embed the query</strong><br><small>Same embedding provider/model used for indexing</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>9. Similarity search</strong><br><small>smart_retriever.py: cosine similarity, top-K chunks</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff"><strong>10. Return</strong><br><small>[{text, score, source, page}, …] injected into the LLM prompt by the calling capability</small></div>
+    <div class="code-block"><pre>6. Query arrivesFrom rag_tool or direct API call</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>7. Version match</strong><br><small>index_versioning.py finds version-N whose meta.json matches the current EMBEDDING_MODEL. No match → return needs_reindex signal (not an error)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>8. Embed the query</strong><br><small>Same embedding provider/model used for indexing</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>9. Similarity search</strong><br><small>smart_retriever.py: cosine similarity, top-K chunks</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>10. Return</strong><br><small>[{text, score, source, page}, …] injected into the LLM prompt by the calling capability</small></p>
     </div>
   </section>
 
@@ -136,7 +134,7 @@
 }</pre></div>
 
     <p><code>status</code> values:</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Value</th><th>Meaning</th></tr>
       </thead>
@@ -146,7 +144,7 @@
         <tr><td><code>failed</code></td><td>Last indexing attempt errored</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>Version selection rules</h3>
     <p><code>deeptutor/services/rag/index_versioning.py</code> applies these rules in order:</p>
     <ol>
@@ -156,7 +154,7 @@
       <li>If a matching version exists and its <code>status</code> is <code>ready</code>, use it.</li>
       <li>If no match is found, return a <code>needs_reindex</code> signal to the caller.</li>
     </ol>
-    <div class="info-box">
+    <div class="info-box purpose">
       Switching back to a previous model reuses its existing version — nothing is deleted or rebuilt unless you explicitly re-index.
     </div>
   </section>
@@ -170,7 +168,7 @@
       <li>The length of the returned float array is stored as <code>dimensions</code> in <code>meta.json</code>.</li>
       <li>All subsequent chunks in that version use the same dimension count.</li>
     </ol>
-    <div class="info-box">
+    <div class="info-box purpose">
       This means you can switch from <code>text-embedding-3-small</code> (1536 dims) to <code>text-embedding-3-large</code> (3072 dims) to a custom Ollama model (768 dims) without changing any code or config files beyond the env vars.
     </div>
   </section>
@@ -186,7 +184,7 @@
     <h3>Correct (full endpoint URL)</h3>
     <div class="code-block"><pre>EMBEDDING_HOST=https://api.openai.com/v1/embeddings</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       The v1.3.0 breaking change removed the automatic <code>/v1/embeddings</code> suffix that earlier versions appended. Every provider now requires the exact URL that accepts a POST body. If you see an error like <code>404 Not Found</code> or <code>Connection refused</code> during indexing, check <code>EMBEDDING_HOST</code> first.
     </div>
   </section>
@@ -212,7 +210,7 @@ OPENAI_API_KEY=your-api-key</pre></div>
     <div class="code-block"><pre>EMBEDDING_PROVIDER=openai_compatible
 EMBEDDING_HOST=http://localhost:11434/v1/embeddings
 EMBEDDING_MODEL=nomic-embed-text</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       Ollama uses the <code>openai_compatible</code> provider type, not its own type.
     </div>
 
@@ -246,7 +244,7 @@ SILICONFLOW_API_KEY=...</pre></div>
     <h2>7. Re-indexing: When, Why, and How</h2>
 
     <h3>When re-indexing is needed</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Trigger</th><th>Why</th></tr>
       </thead>
@@ -257,7 +255,7 @@ SILICONFLOW_API_KEY=...</pre></div>
         <tr><td>You want to update chunks after config changes</td><td>Chunk size or overlap changed</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>The <code>needs_reindex</code> signal</h3>
     <p>When <code>rag_tool</code> calls <code>RAGService.search()</code> and no ready version matches the current embedding model, the service does <strong>not</strong> raise an exception. It returns:</p>
     <div class="code-block"><pre>{
@@ -265,7 +263,7 @@ SILICONFLOW_API_KEY=...</pre></div>
     "kb_name": "my-kb",
     "reason": "No index version found for model 'nomic-embed-text'"
 }</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       The calling capability can relay this to the user: "This knowledge base needs to be re-indexed before it can be searched." No silent failure, no corrupted results.
     </div>
 
@@ -281,18 +279,17 @@ SILICONFLOW_API_KEY=...</pre></div>
     <div class="code-block"><pre>deeptutor kb reindex my-kb --follow</pre></div>
 
     <h3>What happens during re-index</h3>
-    <div class="flowchart">
-      <div class="flow-node"><strong>POST /reindex received</strong></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>Background task spawned</strong></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>index_versioning.py</strong><br><small>Determine next version number</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>factory.py</strong><br><small>Build fresh LlamaIndex pipeline</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>For each file in raw/</strong><br><small>file_routing.py → loader → chunks → embed → add to index</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff"><strong>Write version-N/ index files + meta.json</strong><br><small>status: "ready" — task channel streams completion event. If task fails mid-way, meta.json is written with status: "failed"</small></div>
+    <div class="code-block"><pre>POST /reindex received</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>Background task spawned</strong></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>index_versioning.py</strong><br><small>Determine next version number</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>factory.py</strong><br><small>Build fresh LlamaIndex pipeline</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>For each file in raw/</strong><br><small>file_routing.py → loader → chunks → embed → add to index</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>Write version-N/ index files + meta.json</strong><br><small>status: "ready" — task channel streams completion event. If task fails mid-way, meta.json is written with status: "failed"</small></p>
     </div>
   </section>
 
@@ -302,7 +299,7 @@ SILICONFLOW_API_KEY=...</pre></div>
 
     <h3>Supported file types</h3>
     <p><code>deeptutor/services/rag/file_routing.py</code> routes by extension, <strong>case-insensitively</strong>:</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Extension(s)</th><th>Loader</th></tr>
       </thead>
@@ -316,47 +313,14 @@ SILICONFLOW_API_KEY=...</pre></div>
         <tr><td><code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.gif</code>, <code>.webp</code></td><td>Image loader (vision-capable)</td></tr>
       </tbody>
     </table>
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       Examples of extensions that all route to the same loader: <code>.PDF</code>, <code>.Pdf</code>, <code>.pdf</code> — all treated identically.
     </div>
 
     <h3>Filename sanitization</h3>
     <p>On upload, <code>KnowledgeBaseManager</code> in <code>deeptutor/knowledge/manager.py</code> applies these transforms before saving to <code>raw/</code>:</p>
-    <div class="file-list">
-      <div class="file-item"><span class="file-icon">①</span>Strip leading/trailing whitespace.</div>
-      <div class="file-item"><span class="file-icon">②</span>Replace spaces with underscores.</div>
-      <div class="file-item"><span class="file-icon">③</span>Normalize Unicode (NFC normalization).</div>
-      <div class="file-item"><span class="file-icon">④</span>Remove characters that are unsafe in file paths (<code>/</code>, <code>\</code>, <code>:</code>, <code>*</code>, <code>?</code>, <code>"</code>, <code>&lt;</code>, <code>&gt;</code>, <code>|</code>).</div>
-    </div>
-    <p>The sanitized name is what appears in <code>raw/</code> and in the <code>source</code> field of retrieval results.</p>
-
-    <h3>Path-traversal safety</h3>
-    <p>Serving raw files (e.g., <code>GET /api/v1/knowledge/{kb_name}/files/{filename}</code>) resolves the full path and confirms it falls strictly under <code>raw/</code> before reading. A request for <code>../../etc/passwd</code> is rejected with <code>400 Bad Request</code>.</p>
-  </section>
-
-  <!-- 9. KB API Endpoints and CLI Commands -->
-  <section id="api-cli">
-    <h2>9. KB API Endpoints and CLI Commands</h2>
-
-    <h3>HTTP API</h3>
-    <table>
-      <thead>
-        <tr><th>Method</th><th>Path</th><th>Action</th></tr>
-      </thead>
-      <tbody>
-        <tr><td><code>POST</code></td><td><code>/api/v1/knowledge/{kb_name}</code></td><td>Create a new KB</td></tr>
-        <tr><td><code>GET</code></td><td><code>/api/v1/knowledge</code></td><td>List all KBs</td></tr>
-        <tr><td><code>GET</code></td><td><code>/api/v1/knowledge/{kb_name}</code></td><td>Get KB info (versions, status)</td></tr>
-        <tr><td><code>DELETE</code></td><td><code>/api/v1/knowledge/{kb_name}</code></td><td>Delete KB and all versions</td></tr>
-        <tr><td><code>POST</code></td><td><code>/api/v1/knowledge/{kb_name}/upload</code></td><td>Upload one or more files</td></tr>
-        <tr><td><code>GET</code></td><td><code>/api/v1/knowledge/{kb_name}/files</code></td><td>List files in raw/</td></tr>
-        <tr><td><code>GET</code></td><td><code>/api/v1/knowledge/{kb_name}/files/{filename}</code></td><td>Download a raw file</td></tr>
-        <tr><td><code>DELETE</code></td><td><code>/api/v1/knowledge/{kb_name}/files/{filename}</code></td><td>Remove a raw file</td></tr>
-        <tr><td><code>POST</code></td><td><code>/api/v1/knowledge/{kb_name}/reindex</code></td><td>Trigger background re-index</td></tr>
-        <tr><td><code>GET</code></td><td><code>/api/v1/knowledge/{kb_name}/versions</code></td><td>List all versions and their meta.json</td></tr>
-      </tbody>
-    </table>
-
+    <div class="file-list"><ul><li>Strip leading/trailing whitespace.</li><li>Replace spaces with underscores.</li><li>Normalize Unicode (NFC normalization).</li><li>Remove characters that are unsafe in file paths (<code>/</code>, <code>\</code>, <code>:</code>, <code>*</code>, <code>?</code>, <code>"</code>, <code>&lt;</code>, <code>&gt;</code>, <code>|</code>).</li></ul></div>
     <h3>CLI</h3>
     <div class="code-block"><pre># Create
 deeptutor kb create my-kb
@@ -456,26 +420,7 @@ cat data/knowledge_bases/test-kb/version-3/meta.json</pre></div>
 
     <h3>Exercise 5 — Read the source</h3>
     <p>Open these files and answer the question listed:</p>
-    <div class="file-list">
-      <div class="file-item"><span class="file-icon">①</span><code>deeptutor/services/rag/index_versioning.py</code> — Where is the version match decision made? What happens when no match is found?</div>
-      <div class="file-item"><span class="file-icon">②</span><code>deeptutor/services/rag/embedding_signature.py</code> — How does auto-discovery work? What happens on the first call?</div>
-      <div class="file-item"><span class="file-icon">③</span><code>deeptutor/services/rag/file_routing.py</code> — How is case-insensitivity handled for file extensions?</div>
-      <div class="file-item"><span class="file-icon">④</span><code>deeptutor/knowledge/manager.py</code> — Find the sanitization logic. Which characters are stripped?</div>
-    </div>
-  </section>
-
-  <!-- What's Next -->
-  <section id="whats-next">
-    <h2>What's Next</h2>
-    <div class="info-box">
-      <strong>Phase 08</strong> — The Retrieval Layer: <code>smart_retriever.py</code> in depth — hybrid search, re-ranking, score thresholds, and how retrieval results are merged before being injected into the LLM prompt.
-    </div>
-  </section>
-
-  <div class="page-nav">
-    <a href="phase-06-prompt-yaml.html" class="nav-btn nav-btn-prev">← Phase 06: Prompt YAML</a>
-    <a href="phase-08-book-engine.html" class="nav-btn nav-btn-next">Phase 08: Book Engine →</a>
-  </div>
+    <div class="file-list"><ul><li><code>deeptutor/services/rag/index_versioning.py</code> — Where is the version match decision made? What happens when no match is found?</li><li><code>deeptutor/services/rag/embedding_signature.py</code> — How does auto-discovery work? What happens on the first call?</li><li><code>deeptutor/services/rag/file_routing.py</code> — How is case-insensitivity handled for file extensions?</li><li><code>deeptutor/knowledge/manager.py</code> — Find the sanitization logic. Which characters are stripped?</li></ul></div>
 
   <footer>
     Phase 07 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan

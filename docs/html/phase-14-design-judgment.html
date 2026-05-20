@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 14 · Senior · ~4 hours</div>
-    <h1 class="hero-title">Design Judgment: Senior Thinking for DeepTutor</h1>
-    <p class="hero-subtitle">Develop the architectural judgment to extend, deploy, and maintain DeepTutor confidently — understanding not just what the system does but why it is built the way it is, and when to break the rules.</p>
+    <div class="hero-tag">Phase 14 · Senior · ~4 hours</div>
+    <h1>Design Judgment: Senior Thinking for DeepTutor</h1>
+    <p>Develop the architectural judgment to extend, deploy, and maintain DeepTutor confidently — understanding not just what the system does but why it is built the way it is, and when to break the rules.</p>
   </div>
 
   <!-- 1. What This Phase Is -->
@@ -47,7 +46,7 @@
     <h2>1. What This Phase Is</h2>
     <p>Phases 01–13 taught you the mechanics: how RAG works, how capabilities run, how the Book Engine compiles, how streaming tokens reach the browser. You now know where the files are and what they do.</p>
     <p>This phase is different. It is not about new APIs or new features. It is about decision-making: the judgment to know why each architectural choice was made, what it costs, and when a new requirement fits cleanly into the existing design versus when it demands something new.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       Read this phase like a design review session, not a tutorial. The questions are harder. The answers involve trade-offs, not right/wrong conclusions.
     </div>
   </section>
@@ -61,7 +60,7 @@
     <p><strong>Rationale:</strong> If a tool could trigger a capability (or a capability could recursively spawn capabilities without explicit orchestration), the execution graph becomes impossible to trace. Keeping the dependency direction one-way — capabilities call tools, never the reverse — means you can add a tool without touching any capability, and you can add a capability without touching any tool.</p>
     <p><strong>Trade-off:</strong> There is no implicit magic. If you want a capability to search the web and then search the KB, you must explicitly call both <code>web_search_tool</code> and <code>rag_tool</code>. The capability author carries the orchestration burden. This is intentional — hidden orchestration is a maintenance trap.</p>
     <p><strong>Lesson:</strong> When do you add a Tool vs. a Capability vs. modifying an existing one?</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Situation</th><th>What to do</th></tr>
       </thead>
@@ -73,7 +72,7 @@
         <tr><td>You are tempted to call a capability from inside a tool</td><td>Stop. Redesign. You have the layers backwards.</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>Decision 2: UnifiedContext as a Single Dataclass</h3>
     <p><strong>What:</strong> Every tool and capability receives <code>UnifiedContext</code> — a single dataclass containing the full turn state: message, session, history, user identity, config overrides, attachments, active capability, and knowledge base.</p>
     <p><strong>Rationale:</strong> Before <code>UnifiedContext</code>, adding a new piece of context to a tool meant updating every function signature in the call chain. A single dataclass means you add one field in <code>deeptutor/core/context.py</code> and every consumer can read it immediately without any other file changes.</p>
@@ -122,35 +121,35 @@
     <p><strong>What:</strong> Multi-user authentication is off by default. Single users and developers can run DeepTutor without any auth setup. The full isolation and JWT system only activates when <code>AUTH_ENABLED=true</code>.</p>
     <p><strong>Rationale:</strong> The overwhelming majority of DeepTutor installs are single-user, local, on a laptop or personal server. Requiring auth setup for those users creates friction with no security benefit. Developers testing new features locally should not need to manage tokens and user databases.</p>
     <p><strong>Trade-off:</strong> The flag makes it dangerously easy to ship a production instance with auth disabled. A developer who forgets to set <code>AUTH_ENABLED=true</code> in production gives all users full access to all data with no identity checks.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Lesson:</strong> Deployment checklist discipline is the only mitigation. Bake <code>AUTH_ENABLED=true</code> into your production infrastructure-as-code (Docker Compose, Helm values, systemd environment file) and never rely on human memory to set it. Treat it like <code>DEBUG=false</code> in Django — the kind of setting that must be wrong before you can deploy.
     </div>
 
     <h3>Decision 7: <code>[tutorbot]</code> as a Separate Install Layer</h3>
     <p><strong>What:</strong> The TutorBot integration (Telegram, Slack, etc.) is not bundled with the core DeepTutor install. It is an optional extra: <code>pip install deeptutor[tutorbot]</code>.</p>
     <p><strong>Rationale:</strong> Channel SDK dependencies — <code>python-telegram-bot</code>, <code>slack-sdk</code>, and their transitive dependencies — are large, have their own version conflicts, and are completely irrelevant to users who only want the web UI. Bundling them by default would slow install times and increase the surface area for dependency conflicts for every single user.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Lesson:</strong> Dependency layering is a first-class design decision. When a feature requires heavy or platform-specific dependencies, it belongs in an optional extra — not in the base install. When evaluating a new integration, the first question is not "how do we implement it" but "should this be a <code>[tutorbot]</code> extension or a new extra group?"
     </div>
 
     <h3>Decision 8: Matrix E2EE as Explicit Opt-In</h3>
     <p><strong>What:</strong> End-to-end encryption for the Matrix channel (via <code>libolm</code> / <code>python-olm</code>) is not enabled by default. Users must explicitly opt in with an environment flag and install the native library themselves.</p>
     <p><strong>Rationale:</strong> <code>libolm</code> has a native C build step that fails on new toolchain versions, ARM Macs with specific Xcode configurations, and certain Linux distributions with non-standard library paths. The failure mode is a cryptic build error during <code>pip install</code> that blocks the entire DeepTutor install.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Lesson:</strong> Opt-in over opt-out for any dependency with native build risk. The cost of opt-in is that users who want E2EE must take an extra step. The cost of opt-out is that every single install breaks on any platform where the native build fails. Opt-out failure costs are paid by all users; opt-in costs are paid only by users who need the feature.
     </div>
 
     <h3>Decision 9: Book Engine Parallel to ChatOrchestrator</h3>
     <p><strong>What:</strong> The Book Engine (<code>deeptutor/book/</code>) does not go through <code>ChatOrchestrator</code>. It has its own entry point, its own pipeline stages, and its own streaming path. It is not a capability in the capability registry.</p>
     <p><strong>Rationale:</strong> Books are long-running (minutes, not seconds), multi-stage, non-conversational processes. Forcing a book compilation through <code>ChatOrchestrator</code> — which is designed for single-turn question/answer cycles — would require either making the orchestrator aware of multi-stage pipelines with checkpointing, or wrapping a multi-minute operation inside a single "capability run" that holds a connection open for the entire duration. Both are wrong abstractions.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Lesson:</strong> Recognizing when a new system needs its own entry point is one of the most important senior-level skills. The question to ask is: does this fit the existing execution model without contorting it? If the honest answer is no, build a parallel system. The cost of a second entry point is modest. The cost of abusing an existing abstraction until it collapses under the weight of a use case it was never designed for is much higher.
     </div>
 
     <h3>Decision 10: No Mocks in Integration Tests</h3>
     <p><strong>What:</strong> DeepTutor's integration test suite does not mock the LLM, the embedding model, or the RAG pipeline. It runs against real (or locally hosted) endpoints.</p>
     <p><strong>Rationale:</strong> This rule was established after an incident. A migration introduced a schema change in the KB index format. The unit tests passed because the mock returned a hardcoded result that matched the old schema. The real LlamaIndex pipeline failed silently. The bug reached production because integration tests with mocked services never caught the schema mismatch.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Lesson:</strong> Mock at the right level. Unit tests should mock external I/O to run fast. Integration tests should not mock the system under test — they exist precisely to catch the failures that unit tests with mocks cannot. The boundary is: mock things outside your system (external APIs, the network) at the integration test level; never mock the core pipeline components the test is supposed to verify.
     </div>
   </section>
@@ -161,7 +160,7 @@
     <p>These are the questions a senior engineer must be able to answer without looking anything up. Each answer lists the files and layers involved.</p>
 
     <h3>"We want to add a new block type to the Book Engine."</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Step</th><th>File / Layer</th></tr>
       </thead>
@@ -174,12 +173,13 @@
         <tr><td>6. Add a test</td><td><code>tests/book/test_&lt;your_block&gt;_generator.py</code> — generate a real example and assert structure</td></tr>
       </tbody>
     </table>
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       Nothing else changes. <code>ChatOrchestrator</code> is not touched. <code>UnifiedContext</code> is not touched.
     </div>
 
     <h3>"We want to support a new LLM provider."</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Step</th><th>File / Layer</th></tr>
       </thead>
@@ -192,12 +192,13 @@
         <tr><td>6. Document the env vars</td><td><code>.env.example</code> — add the new provider's keys with comments</td></tr>
       </tbody>
     </table>
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       Capabilities, tools, and prompts do not change. They talk to the <code>LLMClient</code> interface, not to provider SDKs directly.
     </div>
 
     <h3>"We want to add a new capability."</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Step</th><th>File / Layer</th></tr>
       </thead>
@@ -209,7 +210,8 @@
         <tr><td>5. Add an integration test</td><td><code>tests/capabilities/test_&lt;name&gt;.py</code> — send a real context and assert <code>StreamEvent</code> types are correct</td></tr>
       </tbody>
     </table>
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       <code>ChatOrchestrator</code> is not touched. It reads the registry dynamically.
     </div>
 
@@ -243,7 +245,7 @@
      directly and inspect scores and returned chunks.</pre></div>
 
     <h3>"We want to deploy to 50 concurrent users — what are the bottlenecks?"</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Bottleneck</th><th>Why</th><th>Mitigation</th></tr>
       </thead>
@@ -255,9 +257,9 @@
         <tr><td>StreamBus memory</td><td>50 simultaneous capability runs, each with in-memory event history, multiplied by any slow subscribers.</td><td>Set a max-history limit in <code>StreamBus</code> and evict old events once all current subscribers have consumed them.</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>"We want to add a new embedding provider."</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Step</th><th>File / Layer</th></tr>
       </thead>
@@ -269,12 +271,13 @@
         <tr><td>5. Test with KB round-trip</td><td>Create a KB, embed documents with the new provider, run a search query, assert results are returned with scores above threshold</td></tr>
       </tbody>
     </table>
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       Note: changing <code>EMBEDDING_MODEL</code> to a new provider in production will trigger a new index version for every existing KB. Budget time for re-embedding if the KB corpus is large.
     </div>
 
     <h3>"A new language needs to be supported in prompts."</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Step</th><th>File / Layer</th></tr>
       </thead>
@@ -286,6 +289,7 @@
         <tr><td>5. Test language fallback</td><td>Confirm that a language with no translated YAML falls back to the default language without error, rather than raising a <code>FileNotFoundError</code>.</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 4. Performance Mental Model -->
@@ -382,14 +386,13 @@ dispatch                 Not a bottleneck. StreamBus fan-out is the
     <h2>6. When to Fork vs. Extend vs. Modify</h2>
     <p>This is the hardest judgment call in system design. Use this decision tree:</p>
 
-    <div class="flowchart">
-      <div class="flow-node">New requirement arrives</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">Does it fit within the current execution model without requiring the model to change?<br><br>If NO: Is the new execution model reusable beyond this one feature?<br>&nbsp;&nbsp;If YES → Build a parallel system (like Book Engine vs. ChatOrchestrator)<br>&nbsp;&nbsp;If NO → Modify an existing entry point carefully, with a feature flag</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">Does it add behavior or change behavior?<br><br>If CHANGE: Is the existing behavior still needed for any user?<br>&nbsp;&nbsp;If YES → Extend with a flag or parameter. Do not silently change behavior for existing users.<br>&nbsp;&nbsp;If NO → Modify in place. Deprecate and remove old behavior.</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Add via the appropriate extension point (see Section 7)</div>
+    <div class="code-block"><pre>New requirement arrives</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Does it fit within the current execution model without requiring the model to change?<br><br>If NO: Is the new execution model reusable beyond this one feature?<br>&nbsp;&nbsp;If YES → Build a parallel system (like Book Engine vs. ChatOrchestrator)<br>&nbsp;&nbsp;If NO → Modify an existing entry point carefully, with a feature flag</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Does it add behavior or change behavior?<br><br>If CHANGE: Is the existing behavior still needed for any user?<br>&nbsp;&nbsp;If YES → Extend with a flag or parameter. Do not silently change behavior for existing users.<br>&nbsp;&nbsp;If NO → Modify in place. Deprecate and remove old behavior.</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Add via the appropriate extension point (see Section 7)</p>
     </div>
 
     <h3>Fork Only When</h3>
@@ -415,7 +418,7 @@ dispatch                 Not a bottleneck. StreamBus fan-out is the
   <section id="extension-points">
     <h2>7. Extension Points Map</h2>
     <p>DeepTutor is explicitly designed to be extended at these points. Each extension point follows a registration pattern: you add a file and register it; nothing else needs changing.</p>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Extension Point</th><th>Register In</th><th>What You Add</th></tr>
@@ -431,7 +434,7 @@ dispatch                 Not a bottleneck. StreamBus fan-out is the
         <tr><td><strong>New access-controlled resource type</strong></td><td><code>deeptutor/multi_user/grants.py</code></td><td>A new <code>resource_type</code> constant and a resolver in <code>deeptutor/multi_user/&lt;resource&gt;_access.py</code></td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>What Is NOT Designed to Be Extended Without Deeper Surgery</h3>
     <ul>
       <li><code>StreamBus</code> fan-out topology. Adding a new subscriber is straightforward; changing the delivery semantics (e.g., guaranteed delivery, durable queues) requires rearchitecting <code>stream_bus.py</code>.</li>
@@ -448,48 +451,48 @@ dispatch                 Not a bottleneck. StreamBus fan-out is the
     <h3>Architecture and Mental Model</h3>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Message Flow</div>
-        <div class="concept-desc">Draw the full message flow from WebSocket receive to StreamBus emit from memory, naming every layer</div>
+        <h4>Message Flow</h4>
+        <p>Draw the full message flow from WebSocket receive to StreamBus emit from memory, naming every layer</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Tool / Capability Boundary</div>
-        <div class="concept-desc">Explain why Tools and Capabilities are separate layers and what breaks if you violate the boundary</div>
+        <h4>Tool / Capability Boundary</h4>
+        <p>Explain why Tools and Capabilities are separate layers and what breaks if you violate the boundary</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Book Engine Independence</div>
-        <div class="concept-desc">Explain why the Book Engine is not a capability and what would break if it were forced through <code>ChatOrchestrator</code></div>
+        <h4>Book Engine Independence</h4>
+        <p>Explain why the Book Engine is not a capability and what would break if it were forced through <code>ChatOrchestrator</code></p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Reconnect-Resume</div>
-        <div class="concept-desc">Explain the <code>seq</code> counter in <code>StreamBus</code> and how reconnect-resume works</div>
+        <h4>Reconnect-Resume</h4>
+        <p>Explain the <code>seq</code> counter in <code>StreamBus</code> and how reconnect-resume works</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">KB Versioning</div>
-        <div class="concept-desc">Explain the difference between a versioned KB index and a re-indexed KB</div>
+        <h4>KB Versioning</h4>
+        <p>Explain the difference between a versioned KB index and a re-indexed KB</p>
       </div>
     </div>
 
     <h3>Extending the System</h3>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">New Tool</div>
-        <div class="concept-desc">Add a new Tool to the registry and call it from an existing Capability</div>
+        <h4>New Tool</h4>
+        <p>Add a new Tool to the registry and call it from an existing Capability</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">New Capability</div>
-        <div class="concept-desc">Add a new Capability that composes two existing Tools</div>
+        <h4>New Capability</h4>
+        <p>Add a new Capability that composes two existing Tools</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">New Book Block</div>
-        <div class="concept-desc">Add a new Book Engine block type end-to-end (generator, YAML prompt, compiler registration, test)</div>
+        <h4>New Book Block</h4>
+        <p>Add a new Book Engine block type end-to-end (generator, YAML prompt, compiler registration, test)</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">New LLM Provider</div>
-        <div class="concept-desc">Add support for a new LLM provider without touching any Capability or Tool</div>
+        <h4>New LLM Provider</h4>
+        <p>Add support for a new LLM provider without touching any Capability or Tool</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">New Embedding Provider</div>
-        <div class="concept-desc">Add a new embedding provider and verify the version signature correctly differentiates it from an existing provider</div>
+        <h4>New Embedding Provider</h4>
+        <p>Add a new embedding provider and verify the version signature correctly differentiates it from an existing provider</p>
       </div>
     </div>
 
@@ -524,32 +527,32 @@ dispatch                 Not a bottleneck. StreamBus fan-out is the
     <h2>9. Exercises</h2>
     <p>These are open-ended design challenges. There are no single correct answers — the point is to reason through trade-offs explicitly.</p>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 1: Bloated Context</strong><br>
       <code>UnifiedContext</code> has grown to 40 fields. Several capabilities each use only 5–8 of them, and the fields they use do not overlap much. What is your strategy for managing this? What are the risks of splitting the context object? What would you preserve and what would you change?
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 2: A New Entry Point</strong><br>
       A product manager wants DeepTutor to support a "quiz mode" where the system proactively generates a question, waits for the user's answer, evaluates it, and provides feedback — without the user sending an initial message. Does this fit through <code>ChatOrchestrator</code>? Through a new Capability? Does it need its own entry point? Design the architecture and justify every choice.
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 3: Rate Limiting Under Load</strong><br>
       You are deploying to a company with 200 employees, all of whom may use DeepTutor during the workday. The LLM provider has a limit of 60 requests per minute per API key. How do you design a queuing and rate-limiting layer that is fair to all users, does not block the event loop, and degrades gracefully when the queue is full? Identify every file you would touch.
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 4: Zero-Downtime Embedding Migration</strong><br>
       You need to migrate all users' KBs from OpenAI <code>text-embedding-ada-002</code> to a local model. You cannot take DeepTutor offline. Users must be able to search their KBs during the migration. Design the migration strategy. What is the state of the system at each step? What happens if the migration is interrupted halfway?
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 5: Slow Subscriber Postmortem</strong><br>
       A new logging subscriber was added to <code>StreamBus</code> that writes every <code>StreamEvent</code> to a remote observability service via HTTP. Under load, users start reporting that chat responses feel slow — the streaming animation stalls for 2–3 seconds mid-response. Diagnose the root cause, explain what the correct architecture for this subscriber should be, and list every file that needs to change.
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 6: The Wrong Abstraction</strong><br>
       A developer proposes adding a <code>BookCapability</code> class that wraps the Book Engine and registers it in the capability registry. Their argument: "Then users can trigger book generation through the normal chat interface by typing a command." Evaluate this proposal. What are the legitimate benefits? What are the architectural risks? What is the correct counter-proposal if the feature goal is valid?
     </div>
@@ -563,9 +566,10 @@ dispatch                 Not a bottleneck. StreamBus fan-out is the
     <p>The codebase will change. New providers will be added, new block types will be created, new channels will be built. But the judgment you have developed — knowing which layer owns which concern, when to extend an abstraction versus when to build alongside it, and what the right question is before writing any code — does not expire.</p>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-13-failure-modes.html" class="nav-btn nav-btn-prev">&larr; Phase 13: Failure Modes &amp; Debug</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-13-failure-modes.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">&larr; Phase 13: Failure Modes &amp; Debug</a>
+<span></span>
+</div>
 
   <footer>
     Phase 14 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan

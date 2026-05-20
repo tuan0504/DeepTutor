@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item active">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 08 · Intermediate · ~3 hours</div>
-    <h1 class="hero-title">Book Engine: Turning a Knowledge Base into a Structured Book</h1>
-    <p class="hero-subtitle">Understand how the Book Engine pipeline turns user intent + source material into a fully compiled, interactive book — and how every piece of the system fits together.</p>
+    <div class="hero-tag">Phase 08 · Intermediate · ~3 hours</div>
+    <h1>Book Engine: Turning a Knowledge Base into a Structured Book</h1>
+    <p>Understand how the Book Engine pipeline turns user intent + source material into a fully compiled, interactive book — and how every piece of the system fits together.</p>
   </div>
 
   <!-- 1. What the Book Engine Is -->
@@ -71,20 +70,19 @@
     <h2>2. The 5-Stage Pipeline</h2>
     <p>A book does not generate in one shot. It goes through five sequential stages, each building on the output of the previous one. Each stage emits WebSocket events so the browser updates in real time (see §6).</p>
 
-    <div class="flowchart">
-      <div class="flow-node">User intent + KB name</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>Stage 1 — IDEATION</strong><br>LLM proposes a book outline from intent + source material<br><small>(Ideation agent)</small></div>
-      <div class="flow-arrow">↓ BookProposal (title, chapter list, learning objectives)</div>
-      <div class="flow-node"><strong>Stage 2 — SOURCE EXPLORATION</strong><br>Deep RAG retrieval over the KB<br>KB health check runs here (see §7)<br><small>(SourceExplorer)</small></div>
-      <div class="flow-arrow">↓ SourceMap (per-chapter evidence bundles)</div>
-      <div class="flow-node"><strong>Stage 3 — SPINE SYNTHESIS</strong><br>Merges proposal + sources into the canonical<br>Book → Spine → Chapter → Page tree<br><small>(SpineSynthesizer)</small></div>
-      <div class="flow-arrow">↓ Spine JSON (persisted to storage)</div>
-      <div class="flow-node"><strong>Stage 4 — PAGE PLANNING</strong><br>Designs each page as an ordered list of typed blocks<br><small>(PagePlanner)</small></div>
-      <div class="flow-arrow">↓ Block manifest per page</div>
-      <div class="flow-node"><strong>Stage 5 — BLOCK COMPILATION</strong><br>BookCompiler dispatches each block to its generator<br>Blocks compile in parallel (background queue)<br>Placeholder blocks shown in UI while waiting<br><small>(BookCompiler)</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Compiled Book (readable in PageReader UI)</div>
+    <div class="code-block"><pre>User intent + KB name</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>Stage 1 — IDEATION</strong><br>LLM proposes a book outline from intent + source material<br><small>(Ideation agent)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓ BookProposal (title, chapter list, learning objectives)</p>
+      <p><strong>Stage 2 — SOURCE EXPLORATION</strong><br>Deep RAG retrieval over the KB<br>KB health check runs here (see §7)<br><small>(SourceExplorer)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓ SourceMap (per-chapter evidence bundles)</p>
+      <p><strong>Stage 3 — SPINE SYNTHESIS</strong><br>Merges proposal + sources into the canonical<br>Book → Spine → Chapter → Page tree<br><small>(SpineSynthesizer)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓ Spine JSON (persisted to storage)</p>
+      <p><strong>Stage 4 — PAGE PLANNING</strong><br>Designs each page as an ordered list of typed blocks<br><small>(PagePlanner)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓ Block manifest per page</p>
+      <p><strong>Stage 5 — BLOCK COMPILATION</strong><br>BookCompiler dispatches each block to its generator<br>Blocks compile in parallel (background queue)<br>Placeholder blocks shown in UI while waiting<br><small>(BookCompiler)</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Compiled Book (readable in PageReader UI)</p>
     </div>
 
     <h3>Key entry point</h3>
@@ -193,16 +191,15 @@
     <h2>5. Parallel Block Compilation</h2>
     <p>The <code>BookCompiler</code> (<code>deeptutor/book/compiler.py</code>) does not compile blocks one at a time. After Stage 4 produces the block manifest, it pushes every block onto a <strong>background priority queue</strong>. Workers pull from the queue and call the appropriate block generator.</p>
 
-    <div class="flowchart">
-      <div class="flow-node">Page manifest (list of block specs)</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">BookCompiler.compile_page()</div>
-      <div class="flow-arrow">↓ for each block spec: enqueue(block_spec, priority=page_index)</div>
-      <div class="flow-node">Worker-1 &nbsp;&nbsp;&nbsp;&nbsp; Worker-2 &nbsp;&nbsp;&nbsp;&nbsp; Worker-3 &nbsp;&nbsp; … (asyncio tasks)<br>generator &nbsp;&nbsp; generator &nbsp;&nbsp; generator<br>returns &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; returns &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; returns<br>content &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; content &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; content</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">storage.write_block()</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">WebSocket event: block_ready</div>
+    <div class="code-block"><pre>Page manifest (list of block specs)</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>BookCompiler.compile_page()</p>
+      <p style="text-align:center;color:var(--text-muted)">↓ for each block spec: enqueue(block_spec, priority=page_index)</p>
+      <p>Worker-1 &nbsp;&nbsp;&nbsp;&nbsp; Worker-2 &nbsp;&nbsp;&nbsp;&nbsp; Worker-3 &nbsp;&nbsp; … (asyncio tasks)<br>generator &nbsp;&nbsp; generator &nbsp;&nbsp; generator<br>returns &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; returns &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; returns<br>content &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; content &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; content</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>storage.write_block()</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>WebSocket event: block_ready</p>
     </div>
 
     <div class="info-box warning">
@@ -226,12 +223,11 @@
     <p><strong>Endpoint:</strong> <code>WS /api/v1/book/ws/{book_id}</code></p>
     <p>Any number of browser tabs (or API clients) can connect to the same <code>book_id</code> stream. When a block finishes compiling, the streaming module fans the event out to all connected clients simultaneously.</p>
 
-    <div class="flowchart">
-      <div class="flow-node">Block generator finishes</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">BookStreaming.emit(book_id, event)</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Client A &nbsp;&nbsp;&nbsp; Client B &nbsp;&nbsp;&nbsp; Client C &nbsp;&nbsp; (all watching the same book)</div>
+    <div class="code-block"><pre>Block generator finishes</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>BookStreaming.emit(book_id, event)</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Client A &nbsp;&nbsp;&nbsp; Client B &nbsp;&nbsp;&nbsp; Client C &nbsp;&nbsp; (all watching the same book)</p>
     </div>
 
     <h3>Event types</h3>
@@ -389,14 +385,13 @@ deeptutor book delete {book_id}</pre></div>
     <h2>10. Web UI Wizard Flow</h2>
     <p>The front-end walks the user through book creation in four screens:</p>
 
-    <div class="flowchart">
-      <div class="flow-node"><strong>BookCreator</strong><br>Step 1: Enter intent + select KB<br>Step 2: Review BookProposal → call confirm-proposal<br>Step 3: Review Spine in SpineEditor → call confirm-spine</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>SpineEditor</strong><br>Drag-and-drop chapter/page reordering<br>Rename chapters and pages<br>Delete unwanted pages before compilation starts</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node"><strong>PageReader</strong> (compilation in progress + complete)<br>Left sidebar: outline navigator (Chapter / Page tree)<br>Main area: block renderers (one component per block type)<br>Placeholders animate as real blocks arrive over WebSocket</div>
-      <div class="flow-arrow">↓ (visible throughout compilation)</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff"><strong>BookProgressTimeline</strong><br>Shows which stage is active, which pages are done, overall % compiled<br>Displayed as an overlay or sidebar depending on viewport size</div>
+    <div class="code-block"><pre>BookCreatorStep 1: Enter intent + select KBStep 2: Review BookProposal → call confirm-proposalStep 3: Review Spine in SpineEditor → call confirm-spine</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>SpineEditor</strong><br>Drag-and-drop chapter/page reordering<br>Rename chapters and pages<br>Delete unwanted pages before compilation starts</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p><strong>PageReader</strong> (compilation in progress + complete)<br>Left sidebar: outline navigator (Chapter / Page tree)<br>Main area: block renderers (one component per block type)<br>Placeholders animate as real blocks arrive over WebSocket</p>
+      <p style="text-align:center;color:var(--text-muted)">↓ (visible throughout compilation)</p>
+      <p><strong>BookProgressTimeline</strong><br>Shows which stage is active, which pages are done, overall % compiled<br>Displayed as an overlay or sidebar depending on viewport size</p>
     </div>
   </section>
 
@@ -460,10 +455,10 @@ deeptutor book delete {book_id}</pre></div>
     </div>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-07-kb-embeddings.html" class="nav-btn nav-btn-prev">← Phase 07: Knowledge Base &amp; Embeddings</a>
-    <a href="phase-09-memory-skills.html" class="nav-btn nav-btn-next">Phase 09: Memory &amp; Skills →</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-07-kb-embeddings.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">← Phase 07: Knowledge Base &amp; Embeddings</a>
+<a href="phase-09-memory-skills.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 09: Memory &amp; Skills →</a>
+</div>
 
   <footer>
     Phase 08 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan

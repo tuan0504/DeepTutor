@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item active">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,14 +36,14 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 02 · Beginner · ~3 hours</div>
-    <h1 class="hero-title">Install &amp; First Run</h1>
-    <p class="hero-subtitle">Run DeepTutor locally and send your first chat message. Watch the logs — the architecture becomes real when you see it move.</p>
+    <div class="hero-tag">Phase 02 · Beginner · ~3 hours</div>
+    <h1>Install &amp; First Run</h1>
+    <p>Run DeepTutor locally and send your first chat message. Watch the logs — the architecture becomes real when you see it move.</p>
   </div>
 
   <section id="prereqs">
     <h2>Prerequisites</h2>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Requirement</th><th>Version</th><th>Why</th></tr></thead>
       <tbody>
         <tr><td>Python</td><td>≥ 3.11</td><td><code>match</code> statements + asyncio features used throughout</td></tr>
@@ -53,6 +52,7 @@
         <tr><td>LLM API key</td><td>any</td><td>OpenAI, Anthropic, Ollama, etc.</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <section id="option-a">
@@ -69,7 +69,7 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate</pre></div>
 
     <h3>Step 3 — Install Server Extras</h3>
     <div class="code-block"><pre>pip install -e ".[server]"</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>[server]</strong> includes <strong>[cli]</strong> (RAG, document parsing, LLM SDKs) + FastAPI, uvicorn, WebSocket.<br>
       Do <strong>not</strong> install <code>.[all]</code> yet — it adds TutorBot channels, Matrix, math animator. Learn the core first.
     </div>
@@ -91,7 +91,7 @@ EMBEDDING_MODEL=text-embedding-3-small
 # Optional — leave defaults for local dev
 AUTH_ENABLED=false
 ENVIRONMENT=development</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>v1.3.0 breaking change:</strong> <code>EMBEDDING_HOST</code> must be the <strong>full endpoint URL</strong> ending in <code>/embeddings</code>, not just the base URL.
     </div>
 
@@ -127,7 +127,7 @@ AUTH_ENABLED=false docker compose -f docker-compose.ghcr.yml up -d
 AUTH_ENABLED=true
 CORS_ORIGIN=https://your-domain.com
 docker compose -f docker-compose.ghcr.yml up -d</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>CORS rule (v1.3.10):</strong> <code>AUTH_ENABLED=false</code> → no CORS config needed. <code>AUTH_ENABLED=true</code> → you <strong>must</strong> set <code>CORS_ORIGIN</code> or <code>CORS_ORIGINS</code>.
     </div>
   </section>
@@ -141,7 +141,7 @@ deeptutor chat  # starts the REPL</pre></div>
 
   <section id="env-vars">
     <h2>Key Environment Variables</h2>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Variable</th><th>Default</th><th>Purpose</th></tr></thead>
       <tbody>
         <tr><td><code>LLM_PROVIDER</code></td><td>openai</td><td>Which LLM provider to use</td></tr>
@@ -154,7 +154,7 @@ deeptutor chat  # starts the REPL</pre></div>
         <tr><td><code>DISABLE_SSL_VERIFY</code></td><td>false</td><td>For self-signed LLM endpoints (dev only)</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>Using Ollama (Local, Free)</h3>
     <div class="code-block"><pre>LLM_PROVIDER=openai_compatible
 LLM_BASE_URL=http://localhost:11434/v1
@@ -183,43 +183,43 @@ pytest tests/ -x -q</pre></div>
     <p>When you send your first message, watch the backend logs. You will see:</p>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">1. Capability selection</div>
-        <div class="concept-desc">Which of the 6 capabilities was picked for your message</div>
+        <h4>1. Capability selection</h4>
+        <p>Which of the 6 capabilities was picked for your message</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">2. Agentic loop</div>
-        <div class="concept-desc">think → act → observe → respond (you can count the steps)</div>
+        <h4>2. Agentic loop</h4>
+        <p>think → act → observe → respond (you can count the steps)</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">3. Tool calls</div>
-        <div class="concept-desc">Did rag_tool or web_search fire? Why or why not?</div>
+        <h4>3. Tool calls</h4>
+        <p>Did rag_tool or web_search fire? Why or why not?</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">4. StreamBus events</div>
-        <div class="concept-desc">Tokens being pushed to the browser in real time</div>
+        <h4>4. StreamBus events</h4>
+        <p>Tokens being pushed to the browser in real time</p>
       </div>
     </div>
   </section>
 
   <section id="exercises">
     <h2>Exercises</h2>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 1 — Confirm each layer:</strong> Open <code>http://localhost:8000/docs</code> (FastAPI Swagger). Does the frontend show up at port 3000? Can you see backend logs when you send a message?
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 2 — Change the LLM:</strong> Edit <code>.env</code> to point to a different provider (try Ollama if you have it). Restart the backend. Does chat still work?
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 3 — Read the logs:</strong> Send a message and identify: (a) which capability was chosen, (b) whether any tools were called, (c) how many streaming events were sent.
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 4 — CLI mode:</strong> Stop the web frontend. Run <code>deeptutor chat</code>. Ask the same question. Is the answer the same?
     </div>
   </section>
 
   <section id="troubleshooting">
     <h2>Common Problems</h2>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
       <tbody>
         <tr><td><code>ModuleNotFoundError: loguru</code></td><td>Use <code>pip install -e ".[server]"</code>, not <code>.[cli]</code></td></tr>
@@ -229,12 +229,13 @@ pytest tests/ -x -q</pre></div>
         <tr><td>UnicodeDecodeError (Windows)</td><td>Fixed in v1.3.0 — update your clone</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-01-overview.html" class="nav-btn nav-btn-prev">← Phase 01: What Is DeepTutor?</a>
-    <a href="phase-03-chat-rag.html" class="nav-btn nav-btn-next">Phase 03: Chat + RAG →</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-01-overview.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">← Phase 01: What Is DeepTutor?</a>
+<a href="phase-03-chat-rag.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 03: Chat + RAG →</a>
+</div>
 
   <footer>
     Phase 02 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan

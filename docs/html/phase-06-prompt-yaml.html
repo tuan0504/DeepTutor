@@ -291,34 +291,33 @@ user_template: |
 
     <h3>Substitution Flow</h3>
 
-    <div class="flowchart">
-      <div class="flow-node" style="background:var(--primary);color:#fff">YAML file on disk</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Prompt loader: load_prompt("visualize", "en", "analysis_agent")</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">.fill(user_input=msg, history_context=hist)</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">LLM call: messages=[{role:"system", content:…}, {role:"user", content:&lt;filled template&gt;}]</div>
+    <div class="code-block"><pre>YAML file on disk</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Prompt loader: load_prompt("visualize", "en", "analysis_agent")</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>.fill(user_input=msg, history_context=hist)</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>LLM call: messages=[{role:"system", content:…}, {role:"user", content:&lt;filled template&gt;}]</p>
     </div>
 
     <h3>What the Loader Does</h3>
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Step 1 — Startup</div>
-        <div class="concept-desc">Reads every YAML file into memory and stores the raw template strings indexed by <code>(capability, lang, agent_name)</code>.</div>
+        <h4>Step 1 — Startup</h4>
+        <p>Reads every YAML file into memory and stores the raw template strings indexed by <code>(capability, lang, agent_name)</code>.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Step 2 — Call Time</div>
-        <div class="concept-desc">The capability calls <code>prompt_loader.fill(...)</code> with the runtime values.</div>
+        <h4>Step 2 — Call Time</h4>
+        <p>The capability calls <code>prompt_loader.fill(...)</code> with the runtime values.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Step 3 — Substitution</div>
-        <div class="concept-desc">The loader calls <code>template.format_map(variables)</code> and returns the filled string.</div>
+        <h4>Step 3 — Substitution</h4>
+        <p>The loader calls <code>template.format_map(variables)</code> and returns the filled string.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Step 4 — LLM Call</div>
-        <div class="concept-desc">The filled string is passed to the LLM as the user message.</div>
+        <h4>Step 4 — LLM Call</h4>
+        <p>The filled string is passed to the LLM as the user message.</p>
       </div>
     </div>
 
@@ -400,28 +399,27 @@ prompt = prompt_loader.fill(
 
     <h3>How Locale Is Resolved</h3>
 
-    <div class="flowchart">
-      <div class="flow-node" style="background:var(--primary);color:#fff">HTTP request arrives</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Session layer reads Accept-Language header (or user profile setting)</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Resolves to "en" or "zh" — fallback: "en" if unrecognized</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Stored in UnifiedContext.lang</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Every prompt_loader.fill() call uses context.lang</div>
+    <div class="code-block"><pre>HTTP request arrives</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Session layer reads Accept-Language header (or user profile setting)</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Resolves to "en" or "zh" — fallback: "en" if unrecognized</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Stored in UnifiedContext.lang</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Every prompt_loader.fill() call uses context.lang</p>
     </div>
 
     <p>The Python capability code is <strong>identical</strong> for both languages. Only the YAML files differ. This means:</p>
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Bug in the logic?</div>
-        <div class="concept-desc">Fix the Python once — the fix applies to both English and Chinese with no duplication.</div>
+        <h4>Bug in the logic?</h4>
+        <p>Fix the Python once — the fix applies to both English and Chinese with no duplication.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Phrasing off in Chinese?</div>
-        <div class="concept-desc">Fix the <code>zh/</code> YAML without touching Python or the English prompt.</div>
+        <h4>Phrasing off in Chinese?</h4>
+        <p>Fix the <code>zh/</code> YAML without touching Python or the English prompt.</p>
       </div>
     </div>
 
@@ -553,18 +551,17 @@ capabilities:
 
     <h3>Workflow</h3>
 
-    <div class="flowchart">
-      <div class="flow-node" style="background:var(--primary);color:#fff">1. Identify the capability and agent to change</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">2. Open the correct YAML file: deeptutor/agents/&lt;capability&gt;/prompts/&lt;lang&gt;/&lt;agent&gt;.yaml</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">3. Edit the system or user_template section</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">4. Restart the server (or hot-reload if implemented)</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">5. Send a test message and observe the new behavior</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">6. If satisfied: commit the YAML. If not: iterate on step 3</div>
+    <div class="code-block"><pre>1. Identify the capability and agent to change</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>2. Open the correct YAML file: deeptutor/agents/&lt;capability&gt;/prompts/&lt;lang&gt;/&lt;agent&gt;.yaml</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>3. Edit the system or user_template section</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>4. Restart the server (or hot-reload if implemented)</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>5. Send a test message and observe the new behavior</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>6. If satisfied: commit the YAML. If not: iterate on step 3</p>
     </div>
 
     <h3>Example: Making the visualize Agent Prefer Mermaid Diagrams</h3>
@@ -688,17 +685,17 @@ class MyCapability(BaseCapability):
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Steps</div>
-        <div class="concept-desc">
+        <h4>Steps</h4>
+        <p>
           1. Navigate to <code>deeptutor/agents/chat/prompts/en/</code>.<br>
           2. Open <code>chat_agent.yaml</code>.<br>
           3. Read the <code>system</code> field. What is the agent told about its role?<br>
           4. Open <code>deeptutor/agents/chat/prompts/zh/chat_agent.yaml</code>. Compare the structure. Are the variable names the same? (They must be.)
-        </div>
+        </p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">What to Confirm</div>
-        <div class="concept-desc">Both files have identical <code>{variable}</code> placeholders. Only the surrounding text differs.</div>
+        <h4>What to Confirm</h4>
+        <p>Both files have identical <code>{variable}</code> placeholders. Only the surrounding text differs.</p>
       </div>
     </div>
 
@@ -711,18 +708,18 @@ class MyCapability(BaseCapability):
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Steps</div>
-        <div class="concept-desc">
+        <h4>Steps</h4>
+        <p>
           1. Open <code>deeptutor/agents/visualize/prompts/en/analysis_agent.yaml</code>.<br>
           2. Append to the <code>system</code> field: <code>"When the user's request involves numerical data (percentages, counts, measurements), prefer render_type: chartjs over other options."</code><br>
           3. Restart the server.<br>
           4. Send the message: "Show the distribution of students across 5 grade levels: 120, 145, 133, 98, 111."<br>
           5. Confirm the <code>render_type</code> in the response is <code>chartjs</code>.
-        </div>
+        </p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">What to Observe</div>
-        <div class="concept-desc">The response JSON now says <code>"render_type": "chartjs"</code> instead of whatever it chose before.</div>
+        <h4>What to Observe</h4>
+        <p>The response JSON now says <code>"render_type": "chartjs"</code> instead of whatever it chose before.</p>
       </div>
     </div>
 
@@ -735,19 +732,19 @@ class MyCapability(BaseCapability):
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Steps</div>
-        <div class="concept-desc">
+        <h4>Steps</h4>
+        <p>
           1. Create directory <code>deeptutor/agents/chat/prompts/fr/</code>.<br>
           2. Copy <code>en/chat_agent.yaml</code> to <code>fr/chat_agent.yaml</code>.<br>
           3. Change the <code>system</code> field to French.<br>
           4. Keep all <code>{variable}</code> placeholders identical.<br>
           5. In the locale resolver, add <code>"fr"</code> as a recognized locale.<br>
           6. Test by setting <code>Accept-Language: fr</code> in a request.
-        </div>
+        </p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">What to Confirm</div>
-        <div class="concept-desc">The agent responds in French without any capability Python changes.</div>
+        <h4>What to Confirm</h4>
+        <p>The agent responds in French without any capability Python changes.</p>
       </div>
     </div>
 

@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item active">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 09 · Intermediate · ~2 hours</div>
-    <h1 class="hero-title">Memory &amp; Skills: Persistent Context and Teaching Personas</h1>
-    <p class="hero-subtitle">Master the two-layer persistence system: shared Memory files that follow you across every feature, and Skills files that reshape the LLM's teaching persona on demand.</p>
+    <div class="hero-tag">Phase 09 · Intermediate · ~2 hours</div>
+    <h1>Memory &amp; Skills: Persistent Context and Teaching Personas</h1>
+    <p>Master the two-layer persistence system: shared Memory files that follow you across every feature, and Skills files that reshape the LLM's teaching persona on demand.</p>
   </div>
 
   <!-- 1. Why Persistent Context Matters -->
@@ -49,16 +48,16 @@
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Memory — SUMMARY.md + PROFILE.md</div>
-        <div class="concept-desc">Injected into every system prompt. Tells the LLM who you are and what you have studied. Auto-updated after each session by the LLM itself.</div>
+        <h4>Memory — SUMMARY.md + PROFILE.md</h4>
+        <p>Injected into every system prompt. Tells the LLM who you are and what you have studied. Auto-updated after each session by the LLM itself.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Skills — SKILL.md</div>
-        <div class="concept-desc">User-authored instructions injected verbatim into the system prompt when active. Reshape the teaching persona (Socratic, code-first, exam mode, etc.).</div>
+        <h4>Skills — SKILL.md</h4>
+        <p>User-authored instructions injected verbatim into the system prompt when active. Reshape the teaching persona (Socratic, code-first, exam mode, etc.).</p>
       </div>
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       Both layers are plain Markdown files you can read, edit, and version-control yourself. Neither requires a database.
     </div>
   </section>
@@ -75,7 +74,7 @@
 
     <h3>2.1 SUMMARY.md — The Learning Journal</h3>
     <p><code>SUMMARY.md</code> holds a rolling narrative of what the user has studied, discovered, and accomplished — written and updated by the LLM on your behalf.</p>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>What It Contains</th><th>Example Entry</th></tr>
@@ -88,7 +87,7 @@
         <tr><td>Current learning thread</td><td>"Working toward Book Engine and Co-Writer"</td></tr>
       </tbody>
     </table>
-
+</div>
     <div class="code-block"><pre>## Session 2025-05-19
 - Deep-dived into RAG pipeline architecture; user understood chunking but
   struggled with embedding model selection.
@@ -97,7 +96,7 @@
 
     <h3>2.2 PROFILE.md — The User Identity File</h3>
     <p><code>PROFILE.md</code> holds stable facts about the user: background, goals, knowledge levels, and teaching preferences.</p>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Section</th><th>Typical Contents</th></tr>
@@ -108,7 +107,7 @@
         <tr><td>Teaching Preferences</td><td>Code examples first, concise answers, ASCII diagrams</td></tr>
       </tbody>
     </table>
-
+</div>
     <div class="code-block"><pre>## Identity
 - Name: Tuan
 - Role: Backend engineer transitioning to AI/ML
@@ -130,16 +129,15 @@
     <h2>3. Memory Auto-Update Flow</h2>
     <p>After every session, <code>MemoryService</code> calls <code>llm_stream()</code> to update both files. The key optimization is the <strong>NO_CHANGE</strong> check — trivial sessions do not trigger any file writes.</p>
 
-    <div class="flowchart">
-      <div class="flow-node">Session ends (or periodic trigger)</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">llm_stream(system_prompt, session_log)<br><small>called separately for SUMMARY and PROFILE</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">LLM response == "NO_CHANGE"?</div>
-      <div class="flow-arrow">↓ NO &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ YES</div>
-      <div class="flow-node">write SUMMARY.md / PROFILE.md &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; skip — file unchanged</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">File updated on disk</div>
+    <div class="code-block"><pre>Session ends (or periodic trigger)</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>llm_stream(system_prompt, session_log)<br><small>called separately for SUMMARY and PROFILE</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>LLM response == "NO_CHANGE"?</p>
+      <p style="text-align:center;color:var(--text-muted)">↓ NO &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ YES</p>
+      <p>write SUMMARY.md / PROFILE.md &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; skip — file unchanged</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>File updated on disk</p>
     </div>
 
     <div class="code-block"><pre># Pseudocode from deeptutor/services/memory/service.py
@@ -149,7 +147,7 @@ async def _update_file(self, path: Path, prompt: str) -> None:
         return          # smart diff: no write
     path.write_text(response)</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Why NO_CHANGE?</strong> Without it, every trivial "Hello" session would overwrite your carefully accumulated SUMMARY.md. The LLM is instructed to reply with the literal string <code>NO_CHANGE</code> when the session added nothing worth recording. The service checks for this exact string before any file I/O.
     </div>
   </section>
@@ -182,7 +180,7 @@ class MemorySnapshot:
         └── PROFILE.md</pre></div>
 
     <h3>API Routes</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Method</th><th>Route</th><th>Action</th></tr>
       </thead>
@@ -193,25 +191,25 @@ class MemorySnapshot:
         <tr><td><code>PUT</code></td><td><code>/api/v1/memory/profile</code></td><td>Write PROFILE.md</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>Space Hub UI</h3>
     <p>Navigate to <code>/space</code> (redirects to <code>/space/notebooks</code>). Open the <strong>Memory</strong> section in the sidebar.</p>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Edit Mode</div>
-        <div class="concept-desc">Raw Markdown textarea. Type directly. Click Save to persist.</div>
+        <h4>Edit Mode</h4>
+        <p>Raw Markdown textarea. Type directly. Click Save to persist.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Preview Mode</div>
-        <div class="concept-desc">Rendered HTML view of the Markdown. Toggle from Edit mode.</div>
+        <h4>Preview Mode</h4>
+        <p>Rendered HTML view of the Markdown. Toggle from Edit mode.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Save Button</div>
-        <div class="concept-desc">Manual save. Calls PUT /api/v1/memory/summary or /profile.</div>
+        <h4>Save Button</h4>
+        <p>Manual save. Calls PUT /api/v1/memory/summary or /profile.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Refresh from Session</div>
-        <div class="concept-desc">Triggers a new LLM update pass on demand. Useful after a long session.</div>
+        <h4>Refresh from Session</h4>
+        <p>Triggers a new LLM update pass on demand. Useful after a long session.</p>
       </div>
     </div>
   </section>
@@ -220,7 +218,7 @@ class MemorySnapshot:
   <section id="memory-shared">
     <h2>6. Memory Is Shared Across Features</h2>
     <p>The same <code>SUMMARY.md</code> and <code>PROFILE.md</code> are injected into every feature that calls the LLM:</p>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Feature</th><th>Reads Memory?</th></tr>
@@ -233,8 +231,8 @@ class MemorySnapshot:
         <tr><td>Skills (when active)</td><td><span class="yes-tag">Yes — memory + skill body both injected</span></td></tr>
       </tbody>
     </table>
-
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       If you tell the chat "I prefer concise answers," that preference propagates to your TutorBot sessions, Book Engine summaries, and Co-Writer drafts automatically — because the LLM reads <code>PROFILE.md</code> before generating any response, regardless of which feature you are using.
     </div>
   </section>
@@ -256,7 +254,7 @@ data/user/workspace/&lt;bot-name&gt;/
 ├── SOUL.md       ← the bot's identity / persona description
 ├── TOOLS.md      ← tools this bot is allowed to use
 └── USER.md       ← bot-specific notes about the user</pre></div>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Attribute</th><th>SUMMARY + PROFILE</th><th>SOUL / TOOLS / USER</th></tr>
@@ -269,8 +267,8 @@ data/user/workspace/&lt;bot-name&gt;/
         <tr><td>Phase covered</td><td>This phase (09)</td><td>Phase 12</td></tr>
       </tbody>
     </table>
-
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       <strong>Rule of thumb:</strong> If you want a preference to apply everywhere, put it in <code>PROFILE.md</code>. If you want a preference to apply only when talking to a specific bot, put it in that bot's <code>USER.md</code>.
     </div>
   </section>
@@ -331,7 +329,7 @@ Example interaction:
    to a machine?"</pre></div>
 
     <h3>Frontmatter Fields</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Field</th><th>Required</th><th>Description</th></tr>
       </thead>
@@ -342,8 +340,8 @@ Example interaction:
         <tr><td><code>tags</code></td><td>No</td><td>Tag IDs from <code>.tags.json</code>; used for filtering in Space Hub UI</td></tr>
       </tbody>
     </table>
-
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       <strong>The body is injected verbatim.</strong> There is no parsing, templating, or transformation — what you write in the Markdown body is exactly what the LLM reads. Every word matters.
     </div>
   </section>
@@ -372,27 +370,27 @@ Example interaction:
 [5] User's message
 ═══════════════════════════════════════════════════════════════</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       If no skill is active, section [3] is omitted entirely. The skill body appears after the memory injection and before the tool descriptions, so it takes precedence over the base prompt but does not override tool-specific instructions.
     </div>
 
     <h3>Practical Impact</h3>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Socratic Teacher skill</div>
-        <div class="concept-desc">Overrides the LLM's default tendency to explain immediately. Forces a guiding-question-first loop.</div>
+        <h4>Socratic Teacher skill</h4>
+        <p>Overrides the LLM's default tendency to explain immediately. Forces a guiding-question-first loop.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Code First skill</div>
-        <div class="concept-desc">Overrides the tendency to give theory before examples. Every answer leads with a code block.</div>
+        <h4>Code First skill</h4>
+        <p>Overrides the tendency to give theory before examples. Every answer leads with a code block.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Exam Mode skill</div>
-        <div class="concept-desc">Disables explanations entirely. The LLM only asks questions; it never volunteers information.</div>
+        <h4>Exam Mode skill</h4>
+        <p>Disables explanations entirely. The LLM only asks questions; it never volunteers information.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">No skill active</div>
-        <div class="concept-desc">Default behavior — only base system prompt + memory are injected. No persona override.</div>
+        <h4>No skill active</h4>
+        <p>Default behavior — only base system prompt + memory are injected. No persona override.</p>
       </div>
     </div>
   </section>
@@ -415,7 +413,7 @@ Example interaction:
     <p>Tag IDs in <code>.tags.json</code> are the canonical source. Skill frontmatter references tag IDs. If a tag ID referenced in a skill does not exist in <code>.tags.json</code>, the skill still loads but the tag is shown as "unknown" in the UI.</p>
 
     <h3>Tag API</h3>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Method</th><th>Route</th><th>Action</th></tr>
       </thead>
@@ -426,13 +424,14 @@ Example interaction:
         <tr><td><code>DELETE</code></td><td><code>/api/v1/skills/tags/{id}</code></td><td>Delete a tag (skill frontmatter not touched)</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 12. Skills API -->
   <section id="skills-api">
     <h2>12. Skills API</h2>
     <p>Full CRUD for skills via <code>deeptutor/api/v1/skills.py</code>:</p>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Method</th><th>Route</th><th>Action</th></tr>
@@ -445,6 +444,7 @@ Example interaction:
         <tr><td><code>DELETE</code></td><td><code>/api/v1/skills/{name}</code></td><td>Delete a skill and its directory</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 13. Space Hub: The Four Sections -->
@@ -456,7 +456,7 @@ Example interaction:
 /space/questions   →  Question Bank
 /space/skills      →  Skills
 /space/memory      →  Memory</pre></div>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Section</th><th>Contents</th><th>Relevant Phase</th></tr>
@@ -468,24 +468,24 @@ Example interaction:
         <tr><td><strong>Memory</strong></td><td>SUMMARY.md + PROFILE.md editor (edit/preview, save, refresh)</td><td>This phase (09)</td></tr>
       </tbody>
     </table>
-
+</div>
     <h3>Skills Section UI Details</h3>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Tag filter bar</div>
-        <div class="concept-desc">Chips generated from <code>.tags.json</code>. Click a chip to show only skills with that tag. Click again to clear the filter.</div>
+        <h4>Tag filter bar</h4>
+        <p>Chips generated from <code>.tags.json</code>. Click a chip to show only skills with that tag. Click again to clear the filter.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Skill cards</div>
-        <div class="concept-desc">Each card shows the skill name, description, and tag chips. Rename and delete actions are available per card.</div>
+        <h4>Skill cards</h4>
+        <p>Each card shows the skill name, description, and tag chips. Rename and delete actions are available per card.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">New Skill button</div>
-        <div class="concept-desc">Opens a SKILL.md editor pre-filled with the template from the repo root <code>SKILL.md</code>.</div>
+        <h4>New Skill button</h4>
+        <p>Opens a SKILL.md editor pre-filled with the template from the repo root <code>SKILL.md</code>.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Manage Tags</div>
-        <div class="concept-desc">Opens a tag management panel. Create, rename, or delete tags independently of any skill.</div>
+        <h4>Manage Tags</h4>
+        <p>Opens a tag management panel. Create, rename, or delete tags independently of any skill.</p>
       </div>
     </div>
   </section>
@@ -495,7 +495,7 @@ Example interaction:
     <h2>14. The SKILL.md Template at the Repo Root</h2>
     <p>The repository root contains a <code>SKILL.md</code> file that is the official template showing the correct frontmatter format and a worked example body. It is <strong>not</strong> an active skill — it lives at the repo root, not inside <code>data/user/workspace/skills/</code>. When you create a new skill via the Space Hub UI, the editor is pre-filled with this template.</p>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       If you are unsure how to write a skill body, start by reading the repo root <code>SKILL.md</code>. It includes annotated comments explaining each frontmatter field and a complete example persona.
     </div>
   </section>
@@ -503,31 +503,13 @@ Example interaction:
   <!-- 15. Reading the Source: Where to Start -->
   <section id="reading-order">
     <h2>15. Reading the Source: Where to Start</h2>
-    <div class="file-list">
-      <div class="file-item"><span class="file-icon">①</span><code>deeptutor/services/memory/service.py</code> — MemorySnapshot dataclass, update_summary(), update_profile(), NO_CHANGE logic</div>
-      <div class="file-item"><span class="file-icon">②</span><code>data/user/memory/SUMMARY.md</code> <em>(runtime)</em> — read your own summary after a session</div>
-      <div class="file-item"><span class="file-icon">③</span><code>data/user/memory/PROFILE.md</code> <em>(runtime)</em> — read your own profile; edit to correct knowledge levels</div>
-      <div class="file-item"><span class="file-icon">④</span><code>deeptutor/services/skill/service.py</code> — skill CRUD, tag CRUD, system prompt injection logic</div>
-      <div class="file-item"><span class="file-icon">⑤</span><code>data/user/workspace/skills/.tags.json</code> — canonical tag vocabulary</div>
-      <div class="file-item"><span class="file-icon">⑥</span><code>SKILL.md</code> <em>(repo root)</em> — official template and format reference</div>
-      <div class="file-item"><span class="file-icon">⑦</span><code>deeptutor/api/v1/memory.py</code> — GET/PUT routes for summary and profile</div>
-      <div class="file-item"><span class="file-icon">⑧</span><code>deeptutor/api/v1/skills.py</code> — skill and tag API routes</div>
-    </div>
-  </section>
+    <div class="file-list"><ul><li><code>deeptutor/services/memory/service.py</code> — MemorySnapshot dataclass, update_summary(), update_profile(), NO_CHANGE logic</li><li><code>data/user/memory/SUMMARY.md</code> <em>(runtime)</em> — read your own summary after a session</li><li><code>data/user/memory/PROFILE.md</code> <em>(runtime)</em> — read your own profile; edit to correct knowledge levels</li><li><code>deeptutor/services/skill/service.py</code> — skill CRUD, tag CRUD, system prompt injection logic</li><li><code>data/user/workspace/skills/.tags.json</code> — canonical tag vocabulary</li><li><code>SKILL.md</code> <em>(repo root)</em> — official template and format reference</li><li><code>deeptutor/api/v1/memory.py</code> — GET/PUT routes for summary and profile</li><li><code>deeptutor/api/v1/skills.py</code> — skill and tag API routes</li></ul></div>
 
-  <!-- 16. Exercises -->
-  <section id="exercises">
-    <h2>16. Exercises</h2>
-
-    <div class="info-box">
-      <strong>Exercise 1 — Read your SUMMARY.md:</strong> After at least one chat session, open Space Hub → Memory. Switch to Preview mode. Does the summary accurately reflect what you studied? If not, edit it directly in Edit mode and save. Re-read it after your next session to confirm the LLM extended it correctly.
-    </div>
-
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 2 — Edit your PROFILE.md:</strong> Open Space Hub → Memory → Profile. Check whether your knowledge levels are accurate. Add or correct a domain (e.g., add <code>Kotlin: intermediate</code> if it is missing). Save. Send a chat message asking for an explanation of something you know well. Does the LLM adjust its depth based on the updated profile?
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 3 — Write a Socratic Teacher skill:</strong><br>
       1. Go to Space Hub → Skills → New Skill.<br>
       2. Fill in the frontmatter: <code>name: Socratic Teacher</code>, add tags <code>pedagogy</code> and <code>active-learning</code>.<br>
@@ -536,11 +518,11 @@ Example interaction:
       5. Ask "How does RAG retrieval work?" — does the LLM ask you a question back before explaining?
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 4 — Inspect the system prompt change:</strong> In <code>deeptutor/services/skill/service.py</code>, find the method that assembles the final system prompt. Add a <code>print(assembled_prompt)</code> or log statement. Restart the server. Activate your Socratic Teacher skill and send a message. Confirm that the <code>SKILL.md</code> body appears verbatim in the printed prompt, sandwiched between the memory injection and the tool descriptions.
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 5 — Create and rename a tag:</strong><br>
       1. POST to <code>/api/v1/skills/tags</code> to create <code>{ "id": "my-experiment", "label": "My Experiment" }</code>.<br>
       2. PUT to <code>/api/v1/skills/tags/my-experiment</code> to rename it to <code>{ "label": "Experimental" }</code>.<br>
@@ -548,15 +530,15 @@ Example interaction:
       4. Any skill already referencing <code>my-experiment</code> in its frontmatter still loads correctly — the tag ID is unchanged.
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 6 — Verify NO_CHANGE path:</strong> Send a multi-turn chat session covering at least two distinct topics. After the session ends, GET <code>/api/v1/memory/summary</code>. Confirm the summary changed. Then send a trivial one-message session ("Hello, just testing"). GET the summary again — confirm it did NOT change (the NO_CHANGE path fired). Check the modification timestamp of <code>data/user/memory/SUMMARY.md</code> to confirm no write occurred.
     </div>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-08-book-engine.html" class="nav-btn nav-btn-prev">← Phase 08: Book Engine</a>
-    <a href="phase-10-websocket.html" class="nav-btn nav-btn-next">Phase 10: WebSocket &amp; Sessions →</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-08-book-engine.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">← Phase 08: Book Engine</a>
+<a href="phase-10-websocket.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 10: WebSocket &amp; Sessions →</a>
+</div>
 
   <footer>
     Phase 09 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan

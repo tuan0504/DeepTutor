@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item active">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 05 · Beginner→Intermediate · ~4 hours</div>
-    <h1 class="hero-title">Capabilities Layer: Multi-Step Pipelines</h1>
-    <p class="hero-subtitle">Understand what capabilities are, how all 6 built-in capabilities work, and how to write your own.</p>
+    <div class="hero-tag">Phase 05 · Beginner→Intermediate · ~4 hours</div>
+    <h1>Capabilities Layer: Multi-Step Pipelines</h1>
+    <p>Understand what capabilities are, how all 6 built-in capabilities work, and how to write your own.</p>
   </div>
 
   <!-- 1. Capability vs Tool -->
@@ -49,19 +48,19 @@
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Layer 2 — Capabilities</div>
-        <div class="concept-desc">Multi-step agentic pipeline. Owns the think → act → observe → respond loop. Calls tools as sub-steps. Produces a stream of StreamEvents.</div>
+        <h4>Layer 2 — Capabilities</h4>
+        <p>Multi-step agentic pipeline. Owns the think → act → observe → respond loop. Calls tools as sub-steps. Produces a stream of StreamEvents.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Layer 1 — Tools</div>
-        <div class="concept-desc">Single LLM-callable function. One input → one output (dict). No loop, no streaming. Does not know who called it.</div>
+        <h4>Layer 1 — Tools</h4>
+        <p>Single LLM-callable function. One input → one output (dict). No loop, no streaming. Does not know who called it.</p>
       </div>
     </div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>The golden rule:</strong> A capability calls tools. Tools never call capabilities.
     </div>
-
+<div class="table-wrapper">
     <table>
       <thead>
         <tr><th>Dimension</th><th>Tool</th><th>Capability</th></tr>
@@ -74,6 +73,7 @@
         <tr><td>Examples</td><td>rag_tool, web_search, code_executor</td><td>chat, deep_solve, deep_research</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 2. BaseCapability -->
@@ -102,7 +102,7 @@ class BaseCapability(ABC):
         yields StreamEvents for every token / stage transition.
         """
         ...</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       Two requirements: <strong>name</strong> — unique string the registry uses to look it up; <strong>run(context)</strong> — async generator that yields <code>StreamEvent</code> objects as the pipeline progresses. <code>UnifiedContext</code> flows in. A stream of <code>StreamEvent</code> objects flows out. The capability owns everything in between.
     </div>
   </section>
@@ -114,16 +114,15 @@ class BaseCapability(ABC):
     <h3>3.1 <code>chat</code> — Conversational Q&amp;A</h3>
     <p>File: <code>deeptutor/capabilities/chat.py</code></p>
     <p>The simplest capability. Start here when reading the source.</p>
-    <div class="flowchart">
-      <div class="flow-node">THINKING<br><small>LLM reads message + history, decides if tools are needed</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">ACTING (optional)<br><small>Calls rag_tool if the question needs document retrieval</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">OBSERVING (optional)<br><small>Receives tool results</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">RESPONDING<br><small>Streams the final answer token by token</small></div>
+    <div class="code-block"><pre>THINKINGLLM reads message + history, decides if tools are needed</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>ACTING (optional)<br><small>Calls rag_tool if the question needs document retrieval</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>OBSERVING (optional)<br><small>Receives tool results</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>RESPONDING<br><small>Streams the final answer token by token</small></p>
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>When to use:</strong> Everyday questions, follow-ups, clarifications. The LLM decides at THINKING whether tools are needed — the capability itself does not hardcode this.
     </div>
 
@@ -139,7 +138,7 @@ ACTING × N: For each sub-question:
 OBSERVING × N: Accumulate sub-answers
 
 RESPONDING: Synthesize all sub-answers into one coherent response</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>When to use:</strong> Broad, multi-part questions. "Explain X and how it relates to Y and Z." The decomposition step is visible in the stream — the user sees sub-questions appear before the final answer.
     </div>
 
@@ -156,7 +155,7 @@ ACTING (iterative):
 OBSERVING:        Reads execution results, decides next step
 
 RESPONDING:       Writes up the full solution with all steps shown</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>When to use:</strong> Coding problems, math problems, debugging, anything needing a "show your work" answer. Uses <code>code_executor</code> — can actually run code and show output within the pipeline.
     </div>
 
@@ -176,7 +175,7 @@ RESPONDING:         Writes a structured report:
                       • Summary
                       • Key Findings (with citations)
                       • Sources</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>When to use:</strong> Research questions, literature reviews, "what does the evidence say about X?" The report cites each claim back to a source.
     </div>
 
@@ -193,14 +192,14 @@ OBSERVING:    Validates the render output
 
 RESPONDING:   Streams animation data (JSON frames or embed code)
               → browser renders the animation</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>When to use:</strong> Visualizing formulas, showing step-by-step equation manipulation, explaining geometric concepts. Output is not just text — it is structured animation data the frontend knows how to render.
     </div>
 
     <h3>3.6 <code>visualize</code> — Diagrams and Charts</h3>
     <p>File: <code>deeptutor/capabilities/visualize.py</code></p>
     <p>Produces visual diagrams from a natural-language description. Supports 4 render types:</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Render Type</th><th>Format</th><th>Best For</th></tr></thead>
       <tbody>
         <tr><td><code>svg</code></td><td>SVG markup</td><td>Custom vector diagrams, icons</td></tr>
@@ -209,6 +208,7 @@ RESPONDING:   Streams animation data (JSON frames or embed code)
         <tr><td><code>html</code></td><td>Self-contained HTML</td><td>Rich visual layouts</td></tr>
       </tbody>
     </table>
+</div>
     <div class="code-block"><pre>THINKING:   Determine best render type for the request
 
 ACTING:     Generate the render payload
@@ -218,7 +218,7 @@ OBSERVING:  Validate the payload (syntax check)
 
 RESPONDING: Emit StreamEvent with render_type + payload
               → frontend picks the correct renderer</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>When to use:</strong> "Draw a flowchart of X", "chart this data", "show the architecture as a diagram." The capability decides which of the 4 render types fits best — the user does not need to specify.
     </div>
   </section>
@@ -226,7 +226,7 @@ RESPONDING: Emit StreamEvent with render_type + payload
   <!-- 4. Summary Table -->
   <section id="capability-summary">
     <h2>4. Capability Summary Table</h2>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Capability</th><th>Tools Used</th><th>Output Type</th><th>Typical Latency</th></tr>
       </thead>
@@ -239,6 +239,7 @@ RESPONDING: Emit StreamEvent with render_type + payload
         <tr><td><code>visualize</code></td><td>(LLM generates directly)</td><td>Render payload</td><td>~2–8s</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 5. Answer Now Fast-Path -->
@@ -247,13 +248,14 @@ RESPONDING: Emit StreamEvent with render_type + payload
     <p>Every capability shares the same fast-path logic, extracted into a single file:</p>
     <p>File: <code>deeptutor/capabilities/_answer_now.py</code></p>
     <p>When <code>context.config_overrides["answer_now_context"]</code> is set, the capability skips THINKING and ACTING and jumps directly to RESPONDING.</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Path</th><th>Stages</th><th>Latency</th></tr></thead>
       <tbody>
         <tr><td>Normal</td><td>THINKING → ACTING → OBSERVING → RESPONDING</td><td>~3–30s</td></tr>
         <tr><td>Answer Now</td><td>→ RESPONDING immediately</td><td>~1s</td></tr>
       </tbody>
     </table>
+</div>
     <p>Each capability passes its current accumulated state to the shared helper:</p>
     <div class="code-block"><pre># Pattern found in every capability (e.g. deep_solve.py)
 from deeptutor.capabilities._answer_now import maybe_answer_now
@@ -263,7 +265,7 @@ async def run(self, context: UnifiedContext) -> AsyncIterator[StreamEvent]:
         return   # fast-path handled everything
 
     # ... normal agentic loop below</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Why shared?</strong> Without <code>_answer_now.py</code>, every capability would duplicate the same 20-line conditional. Centralizing it means one fix applies everywhere.
     </div>
   </section>
@@ -304,7 +306,7 @@ capabilities:
     thinking_tokens: 512
     acting_tokens: 2048
     responding_tokens: 2048</pre></div>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
       <tbody>
         <tr><td>Capability times out at ACTING</td><td>Increase <code>acting_tokens</code></td></tr>
@@ -312,7 +314,8 @@ capabilities:
         <tr><td>Slow but accurate — THINKING is the bottleneck</td><td>Decrease <code>thinking_tokens</code></td></tr>
       </tbody>
     </table>
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       Changes to <code>agents.yaml</code> take effect on the next server restart — no code change needed.
     </div>
   </section>
@@ -346,7 +349,7 @@ registry.register(DeepSolveCapability())
 registry.register(DeepResearchCapability())
 registry.register(MathAnimatorCapability())
 registry.register(VisualizeCapability())</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       Custom capabilities follow the same registration path — call <code>registry.register(YourCapability())</code> and the orchestrator can route to it immediately.
     </div>
   </section>
@@ -374,12 +377,12 @@ Capability observes result, decides next step ──────────┘
 StreamBus → WebSocket → Browser</pre></div>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Tools do NOT</div>
-        <div class="concept-desc">Know which capability called them. Call other capabilities. Produce StreamEvents.</div>
+        <h4>Tools do NOT</h4>
+        <p>Know which capability called them. Call other capabilities. Produce StreamEvents.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Capabilities do NOT</div>
-        <div class="concept-desc">Care how a tool is implemented internally. Access tool internals directly — only through the tool's public function.</div>
+        <h4>Capabilities do NOT</h4>
+        <p>Care how a tool is implemented internally. Access tool internals directly — only through the tool's public function.</p>
       </div>
     </div>
   </section>
@@ -440,7 +443,7 @@ registry.register(MyCapability())</pre></div>
     acting_tokens: 1024
     responding_tokens: 2048</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       That is all. The orchestrator will route requests with <code>active_capability: "my_capability"</code> to your new class automatically — no orchestrator changes needed.
     </div>
   </section>
@@ -448,41 +451,25 @@ registry.register(MyCapability())</pre></div>
   <!-- 10. Reading Order -->
   <section id="reading-order">
     <h2>10. Reading the Source: Where to Start</h2>
-    <div class="file-list">
-      <div class="file-item"><span class="file-icon">①</span><code>deeptutor/capabilities/chat.py</code> — simplest capability; get the pattern first</div>
-      <div class="file-item"><span class="file-icon">②</span><code>deeptutor/capabilities/_answer_now.py</code> — shared fast-path logic</div>
-      <div class="file-item"><span class="file-icon">③</span><code>deeptutor/runtime/registry/capability_registry.py</code> — registration, same pattern as ToolRegistry</div>
-      <div class="file-item"><span class="file-icon">④</span><code>deeptutor/capabilities/deep_solve.py</code> — see tool use (code_executor, reason) in action</div>
-      <div class="file-item"><span class="file-icon">⑤</span><code>deeptutor/capabilities/deep_research.py</code> — multi-tool orchestration (three tools in one pipeline)</div>
-      <div class="file-item"><span class="file-icon">⑥</span><code>deeptutor/capabilities/visualize.py</code> — see the 4 render types and how render_type is selected</div>
-      <div class="file-item"><span class="file-icon">⑦</span><code>agents.yaml</code> — find each capability block; note the per-stage token budgets</div>
-    </div>
-  </section>
-
-  <!-- 11. Exercises -->
-  <section id="exercises">
-    <h2>11. Exercises</h2>
-    <div class="info-box">
-      <strong>Exercise 1 — Trace <code>deep_solve</code>:</strong> Open <code>deeptutor/capabilities/deep_solve.py</code>. Add a <code>print("STAGE:", stage_name)</code> at each stage transition. Start the server, send a math problem. Confirm all four stages print in order.
-    </div>
-    <div class="info-box">
+    <div class="file-list"><ul><li><code>deeptutor/capabilities/chat.py</code> — simplest capability; get the pattern first</li><li><code>deeptutor/capabilities/_answer_now.py</code> — shared fast-path logic</li><li><code>deeptutor/runtime/registry/capability_registry.py</code> — registration, same pattern as ToolRegistry</li><li><code>deeptutor/capabilities/deep_solve.py</code> — see tool use (code_executor, reason) in action</li><li><code>deeptutor/capabilities/deep_research.py</code> — multi-tool orchestration (three tools in one pipeline)</li><li><code>deeptutor/capabilities/visualize.py</code> — see the 4 render types and how render_type is selected</li><li><code>agents.yaml</code> — find each capability block; note the per-stage token budgets</li></ul></div>
+    <div class="info-box purpose">
       <strong>Exercise 2 — Breakpoint in <code>deep_research</code>:</strong> Set a Python debugger breakpoint after the <code>web_search</code> tool call returns. Inspect the raw result. How many items does it return? What fields does each item have?
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 3 — Tune <code>agents.yaml</code>:</strong> Open the file. Find the <code>deep_research</code> block. Note the <code>acting_tokens</code> budget. Lower it to 512. Restart the server. Ask a research question. Does the answer get shorter or cut off?
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 4 — Write a stub capability:</strong> Create <code>deeptutor/capabilities/echo_capability.py</code> using the skeleton above. Make <code>_respond</code> yield the user's message back word by word (split on spaces). Register it. Test it with <code>active_capability: "echo_capability"</code>.
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 5 — Find the answer_now jump:</strong> In <code>deep_solve.py</code>, find where <code>maybe_answer_now</code> is called. What <code>current_state</code> is passed? What does that state contain at that moment?
     </div>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-04-tools.html" class="nav-btn nav-btn-prev">← Phase 04: Tools Layer</a>
-    <a href="phase-06-prompt-yaml.html" class="nav-btn nav-btn-next">Phase 06: Prompt YAML →</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-04-tools.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">← Phase 04: Tools Layer</a>
+<a href="phase-06-prompt-yaml.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 06: Prompt YAML →</a>
+</div>
 
   <footer>
     Phase 05 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan

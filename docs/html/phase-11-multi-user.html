@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item active">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 11 · Senior · ~3 hours</div>
-    <h1 class="hero-title">Multi-User &amp; Auth: Isolating Users, Granting Access, Securing Deployments</h1>
-    <p class="hero-subtitle">Understand how DeepTutor switches from single-user to multi-user mode, how workspace isolation and access control work, and what a real multi-user deployment requires.</p>
+    <div class="hero-tag">Phase 11 · Senior · ~3 hours</div>
+    <h1>Multi-User &amp; Auth: Isolating Users, Granting Access, Securing Deployments</h1>
+    <p>Understand how DeepTutor switches from single-user to multi-user mode, how workspace isolation and access control work, and what a real multi-user deployment requires.</p>
   </div>
 
   <!-- 1. The Core Switch: AUTH_ENABLED -->
@@ -162,16 +161,15 @@ class PathService:
     <h3>The multi-user context</h3>
     <p><code>deeptutor/multi_user/context.py</code> holds the active user identity for the current request. It is set during JWT validation and read by <code>PathService</code> and the access control layer.</p>
 
-    <div class="flowchart">
-      <div class="flow-node">Incoming request</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">JWT middleware<br>extracts user_id from token</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">multi_user/context.py → sets current user</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">PathService.workspace_root()<br>reads current user</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">Correct user directory</div>
+    <div class="code-block"><pre>Incoming request</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>JWT middleware<br>extracts user_id from token</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>multi_user/context.py → sets current user</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>PathService.workspace_root()<br>reads current user</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Correct user directory</p>
     </div>
   </section>
 
@@ -198,14 +196,13 @@ class PathService:
 
     <h3>How It Works</h3>
 
-    <div class="flowchart">
-      <div class="flow-node">Admin action: grant user alice access to KB "physics-2024"</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">grants.py writes grant record</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">User alice sends a chat message referencing "physics-2024"</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">knowledge_access.py checks: does alice have a grant for this KB?<br>YES → resolve real path, search proceeds<br>NO → access denied, error returned</div>
+    <div class="code-block"><pre>Admin action: grant user alice access to KB "physics-2024"</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>grants.py writes grant record</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>User alice sends a chat message referencing "physics-2024"</p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>knowledge_access.py checks: does alice have a grant for this KB?<br>YES → resolve real path, search proceeds<br>NO → access denied, error returned</p>
     </div>
 
     <h3>The Three Resolver Files</h3>
@@ -268,10 +265,9 @@ class Grant:
     <p><code>deeptutor/multi_user/audit.py</code></p>
     <p>Every admin action that modifies grants is logged. This gives you a tamper-evident record of who granted what to whom and when.</p>
 
-    <div class="flowchart">
-      <div class="flow-node">Admin grants alice access to KB "physics-2024"</div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">audit.py writes:<br>{<br>  "action": "grant_kb_access",<br>  "target_user": "alice_abc123",<br>  "resource": "physics-2024",<br>  "performed_by": "admin_xyz",<br>  "timestamp": "2026-05-20T09:14:22Z"<br>}</div>
+    <div class="code-block"><pre>Admin grants alice access to KB "physics-2024"</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>audit.py writes:<br>{<br>  "action": "grant_kb_access",<br>  "target_user": "alice_abc123",<br>  "resource": "physics-2024",<br>  "performed_by": "admin_xyz",<br>  "timestamp": "2026-05-20T09:14:22Z"<br>}</p>
     </div>
 
     <p>Audit records are append-only. The audit log path is inside the admin workspace, not inside the target user's workspace.</p>
@@ -455,10 +451,10 @@ ENVIRONMENT=production</pre></div>
     <p><strong>Phase 12</strong> — Background Jobs &amp; Task Queue: how long-running operations (KB indexing, batch exports, scheduled reports) are handled without blocking the request loop.</p>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-10-websocket.html" class="nav-btn nav-btn-prev">&larr; Phase 10: WebSocket &amp; Sessions</a>
-    <a href="phase-12-tutorbot.html" class="nav-btn nav-btn-next">Phase 12: TutorBot &amp; Channels &rarr;</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-10-websocket.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">&larr; Phase 10: WebSocket &amp; Sessions</a>
+<a href="phase-12-tutorbot.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 12: TutorBot &amp; Channels &rarr;</a>
+</div>
 
   <footer>
     Phase 11 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan

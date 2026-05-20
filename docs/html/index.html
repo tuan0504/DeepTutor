@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,19 +36,19 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Option 4 · Beginner → Senior · 14 Phases · ~27 days</div>
-    <h1 class="hero-title">DeepTutor Learning Docs</h1>
-    <p class="hero-subtitle">A structured learning path through the DeepTutor codebase — from zero knowledge to senior-level architectural judgment. Each phase builds on the last.</p>
+    <div class="hero-tag">Option 4 · Beginner → Senior · 14 Phases · ~27 days</div>
+    <h1>DeepTutor Learning Docs</h1>
+    <p>A structured learning path through the DeepTutor codebase — from zero knowledge to senior-level architectural judgment. Each phase builds on the last.</p>
   </div>
 
   <!-- What is this -->
   <section id="about">
     <h2>About This Guide</h2>
     <p>DeepTutor is an <strong>agent-native intelligent learning companion</strong> — ~200,000 lines of Python + TypeScript, 20,000+ GitHub stars, Apache 2.0. This guide walks you through the entire system in 14 phases, ordered by concept dependency (not file order), with exercises at every step.</p>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>How to use:</strong> Read each phase in order. Do the exercises — they are the most important part. Come back to earlier phases when later ones reference them.
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Time estimate:</strong> ~2–4 hours per phase. The full path takes roughly 27 days at 1–2 phases per day.
     </div>
   </section>
@@ -58,7 +57,7 @@
   <section id="beginner">
     <h2>Beginner — Core Mental Models</h2>
     <p>Build the architectural map before touching any code. By Phase 05 you will understand how every user message becomes an answer.</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>#</th><th>Phase</th><th>Key Concept</th><th>Time</th></tr>
       </thead>
@@ -95,13 +94,14 @@
         </tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- Intermediate tier -->
   <section id="intermediate">
     <h2>Intermediate — Internal Systems</h2>
     <p>Go deeper into the systems that make DeepTutor configurable, extensible, and production-ready.</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>#</th><th>Phase</th><th>Key Concept</th><th>Time</th></tr>
       </thead>
@@ -138,13 +138,14 @@
         </tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- Senior tier -->
   <section id="senior">
     <h2>Senior — Deployment, Operations &amp; Judgment</h2>
     <p>Production deployments, failure modes, TutorBot channels, and the architectural judgment that separates senior engineers from intermediate ones.</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>#</th><th>Phase</th><th>Key Concept</th><th>Time</th></tr>
       </thead>
@@ -175,6 +176,7 @@
         </tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- Quick reference -->
@@ -182,37 +184,37 @@
     <h2>Quick Reference</h2>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Two-Layer Architecture</div>
-        <div class="concept-desc">Layer 1: Tools (atomic, LLM-callable). Layer 2: Capabilities (multi-step pipelines). Everything flows through this split.</div>
+        <h4>Two-Layer Architecture</h4>
+        <p>Layer 1: Tools (atomic, LLM-callable). Layer 2: Capabilities (multi-step pipelines). Everything flows through this split.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">6 Capabilities</div>
-        <div class="concept-desc">chat, deep_question, deep_solve, deep_research, math_animator, visualize — all share ChatOrchestrator as entry point.</div>
+        <h4>6 Capabilities</h4>
+        <p>chat, deep_question, deep_solve, deep_research, math_animator, visualize — all share ChatOrchestrator as entry point.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">6 Tools</div>
-        <div class="concept-desc">rag_tool, web_search, code_executor, reason, brainstorm, paper_search — thin wrappers over services/.</div>
+        <h4>6 Tools</h4>
+        <p>rag_tool, web_search, code_executor, reason, brainstorm, paper_search — thin wrappers over services/.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">UnifiedContext</div>
-        <div class="concept-desc">Single dataclass passed to every tool and capability. No parameter soup. Adding a field propagates everywhere.</div>
+        <h4>UnifiedContext</h4>
+        <p>Single dataclass passed to every tool and capability. No parameter soup. Adding a field propagates everywhere.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">StreamBus + seq</div>
-        <div class="concept-desc">Async fan-out with sequence numbers. Browser reconnects using last seq — zero token loss on network drop.</div>
+        <h4>StreamBus + seq</h4>
+        <p>Async fan-out with sequence numbers. Browser reconnects using last seq — zero token loss on network drop.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Versioned KB Indexes</div>
-        <div class="concept-desc">Switch embedding models → new version created, old preserved. No matching version → needs_reindex signal.</div>
+        <h4>Versioned KB Indexes</h4>
+        <p>Switch embedding models → new version created, old preserved. No matching version → needs_reindex signal.</p>
       </div>
     </div>
   </section>
 
   <!-- Start -->
-  <div class="page-nav">
-    <span></span>
-    <a href="phase-01-overview.html" class="nav-btn nav-btn-next">Start Phase 01 →</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<span></span>
+<a href="phase-01-overview.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Start Phase 01 →</a>
+</div>
 
   <footer>
     DeepTutor Learning Docs · Option 4 Beginner→Senior Plan · 14 Phases

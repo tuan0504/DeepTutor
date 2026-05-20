@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item active">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 13 · Senior · ~4 hours</div>
-    <h1 class="hero-title">Failure Modes &amp; Debugging: When Things Break</h1>
-    <p class="hero-subtitle">Know every common failure mode in DeepTutor v1.3.10, understand root causes, and use the right debugging tool to diagnose and fix each one quickly.</p>
+    <div class="hero-tag">Phase 13 · Senior · ~4 hours</div>
+    <h1>Failure Modes &amp; Debugging: When Things Break</h1>
+    <p>Know every common failure mode in DeepTutor v1.3.10, understand root causes, and use the right debugging tool to diagnose and fix each one quickly.</p>
   </div>
 
   <!-- 1. The Debugging Mindset -->
@@ -65,7 +64,7 @@
     <p><strong>Symptom:</strong> The assistant confidently answers questions that are not in your documents, or gives answers that contradict your documents.</p>
 
     <p><strong>Root causes:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Cause</th><th>What happens</th></tr>
       </thead>
@@ -75,7 +74,7 @@
         <tr><td>Chunk size too large</td><td>Chunks contain multiple unrelated topics. Top-K retrieval returns low-quality passages that dilute the prompt.</td></tr>
       </tbody>
     </table>
-
+</div>
     <p><strong>Diagnosis:</strong></p>
     <div class="code-block"><pre># Check the meta.json for every KB version
 cat data/knowledge_bases/&lt;kb-name&gt;/version-*/meta.json</pre></div>
@@ -124,7 +123,7 @@ CORS_ORIGIN=https://your-domain.com</pre></div>
 
     <p>Restart the server. If you need to allow multiple origins, check whether the config accepts a comma-separated list — see <code>deeptutor/api/middleware/cors.py</code>.</p>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Important:</strong> do not set <code>CORS_ORIGIN=*</code> in production when <code>AUTH_ENABLED=true</code>. The session cookie will not be sent with wildcard origins in modern browsers.
     </div>
 
@@ -160,7 +159,7 @@ CORS_ORIGIN=https://your-domain.com</pre></div>
     <p>Or the index fails silently and <code>meta.json</code> shows <code>"status": "failed"</code>.</p>
 
     <p><strong>Root causes:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Cause</th><th>Detail</th></tr>
       </thead>
@@ -169,7 +168,7 @@ CORS_ORIGIN=https://your-domain.com</pre></div>
         <tr><td>Hardcoded dimension mismatch</td><td>A custom adapter hardcodes <code>dim=1536</code> but the actual provider returns 768-dimensional vectors.</td></tr>
       </tbody>
     </table>
-
+</div>
     <p><strong>Diagnosis:</strong></p>
     <div class="code-block"><pre># Test your embedding endpoint directly
 curl -X POST http://localhost:11434/api/embeddings \
@@ -198,7 +197,7 @@ ModuleNotFoundError: No module named 'nio'   (Matrix)</pre></div>
     <p><strong>Root cause:</strong> DeepTutor uses optional dependency groups in <code>pyproject.toml</code>. The base install (<code>pip install deeptutor</code>) omits server-only, TutorBot, and Matrix dependencies.</p>
 
     <p><strong>Dependency group map:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Missing module</th><th>Required extras group</th><th>Install command</th></tr>
       </thead>
@@ -209,7 +208,7 @@ ModuleNotFoundError: No module named 'nio'   (Matrix)</pre></div>
         <tr><td><code>libolm</code> (Matrix E2EE)</td><td>system package</td><td><code>apt install libolm-dev</code> or brew equivalent</td></tr>
       </tbody>
     </table>
-
+</div>
     <p><strong>Fix:</strong></p>
     <div class="code-block"><pre># Install all extras at once for a full server deployment
 pip install ".[server,tutorbot,matrix-e2e]"
@@ -236,7 +235,7 @@ sudo apt install libolm-dev</pre></div>
     <div class="code-block"><pre># In .env
 DISABLE_SSL_VERIFY=true</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Hard constraint:</strong> This env var is blocked when <code>ENVIRONMENT=production</code>. The code in <code>deeptutor/core/http_client.py</code> checks:
       <div class="code-block"><pre>if settings.disable_ssl_verify and settings.environment == "production":
     raise ConfigError("DISABLE_SSL_VERIFY is not allowed in production")</pre></div>
@@ -291,7 +290,7 @@ curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</
       <li>Restore the original code content</li>
     </ol>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>If you see this bug on an older version:</strong> upgrade to v1.3.10, or apply the masking patch to <code>deeptutor/formatting/citation_linkifier.py</code> manually.
     </div>
 
@@ -312,7 +311,7 @@ curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</
     errors="replace",   # replace undecodable bytes instead of crashing
 )</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>If you are on an older version:</strong> set the environment variable <code>PYTHONIOENCODING=utf-8</code> before running the script, or apply the fix above manually.
     </div>
 
@@ -321,7 +320,7 @@ curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</
     <p><strong>Symptom:</strong> A Book generation job starts but never completes. No error appears. The progress indicator stops updating.</p>
 
     <p><strong>Root causes:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Cause</th><th>Detail</th></tr>
       </thead>
@@ -330,7 +329,7 @@ curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</
         <tr><td>LLM timeout on a specific block type</td><td>A <code>code</code>, <code>diagram</code>, or <code>deep_solve</code> block type requires a long LLM generation. If the LLM provider has a lower timeout than expected, that block errors silently and the job stalls.</td></tr>
       </tbody>
     </table>
-
+</div>
     <p><strong>Diagnosis:</strong></p>
     <p>Watch the per-book WebSocket channel. Every book job streams events:</p>
     <div class="code-block"><pre>{ "type": "block_event", "block_id": "ch2-p4", "status": "ERROR", "error": "LLM timeout after 60s" }</pre></div>
@@ -347,7 +346,7 @@ curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</
   <!-- 3. Debugging Tools Reference -->
   <section id="debugging-tools">
     <h2>3. Debugging Tools Reference</h2>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Tool</th><th>What to use it for</th><th>How to access</th></tr>
       </thead>
@@ -363,6 +362,7 @@ curl http://localhost:8000/api/v1/kb/&lt;kb-name&gt;/tasks/&lt;task-id&gt;/log</
         <tr><td><strong><code>deeptutor --debug</code></strong></td><td>Verbose CLI output (if flag is supported by your version)</td><td><code>deeptutor --debug</code></td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 4. Reading Backend Logs -->
@@ -410,7 +410,7 @@ ERROR | rag_service:index:88   - index build failed kb=my-kb</pre></div>
     <p>This removes the browser client, the JavaScript, and the WebSocket from the picture. If the endpoint returns the right data here but the UI shows nothing, the bug is in the frontend. If the endpoint errors here, the bug is in the backend.</p>
 
     <p>Useful endpoints to know during debugging:</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Endpoint</th><th>Use</th></tr>
       </thead>
@@ -424,6 +424,7 @@ ERROR | rag_service:index:88   - index build failed kb=my-kb</pre></div>
         <tr><td><code>GET /api/v1/kb/{name}/tasks/{id}/log</code></td><td>Stream task log</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 6. Reading the SQLite Database Directly -->
@@ -478,7 +479,7 @@ FROM turns WHERE session_id = 'abc123' ORDER BY seq DESC LIMIT 1;</pre></div>
     <p>Each row is one frame. Green arrows = sent from browser. Red arrows = received from server.</p>
 
     <p><strong>Frame types to recognize:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Type field</th><th>Meaning</th></tr>
       </thead>
@@ -492,8 +493,8 @@ FROM turns WHERE session_id = 'abc123' ORDER BY seq DESC LIMIT 1;</pre></div>
         <tr><td><code>subscribe_turn</code></td><td>Browser requesting replay from a <code>seq</code></td></tr>
       </tbody>
     </table>
-
-    <div class="info-box">
+</div>
+    <div class="info-box purpose">
       <strong>To diagnose a stall:</strong> look at the last frame received before the spinner froze. If it is <code>tool_call</code> with no following <code>tool_result</code>, the tool is hanging. If it is <code>token</code> with no <code>turn_end</code>, the LLM stream was cut.
     </div>
   </section>
@@ -515,7 +516,7 @@ FROM turns WHERE session_id = 'abc123' ORDER BY seq DESC LIMIT 1;</pre></div>
     </ul>
 
     <p><strong>What the tests cover:</strong></p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr><th>Area</th><th>What is tested</th></tr>
       </thead>
@@ -529,6 +530,7 @@ FROM turns WHERE session_id = 'abc123' ORDER BY seq DESC LIMIT 1;</pre></div>
         <tr><td>Matrix dependency split</td><td>Matrix modules importable only when <code>.[matrix-e2e]</code> is installed</td></tr>
       </tbody>
     </table>
+</div>
   </section>
 
   <!-- 9. Running the Test Suite -->
@@ -581,7 +583,7 @@ pytest tests/ -x --tb=long -l</pre></div>
       <li>Repeat the curl check. Confirm the header is now present.</li>
     </ol>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Check your understanding:</strong> Why does the server return HTTP 200 even when CORS is broken? Who enforces the CORS policy?
     </div>
 
@@ -609,7 +611,7 @@ EMBEDDING_MODEL=text-embedding-ada-002</pre></div>
       <li>Watch the task log until <code>status</code> is <code>ready</code>. Ask the question again.</li>
     </ol>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Check your understanding:</strong> After reindexing, how many version directories exist under <code>data/knowledge_bases/test-mismatch-kb/</code>? Why is the old version kept?
     </div>
 
@@ -637,7 +639,7 @@ rm -rf /tmp/dt-test-venv</pre></div>
       </li>
     </ol>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Bonus:</strong> repeat with <code>.[tutorbot]</code> omitted to see the TutorBot channel <code>ImportError</code>.
     </div>
   </section>
@@ -648,10 +650,10 @@ rm -rf /tmp/dt-test-venv</pre></div>
     <p><strong>Phase 14</strong> — Production Deployment &amp; Scaling: containerization with Docker, reverse proxy configuration, multi-worker uvicorn, persistent storage strategies, and monitoring in production.</p>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-12-tutorbot.html" class="nav-btn nav-btn-prev">&larr; Phase 12: TutorBot &amp; Channels</a>
-    <a href="phase-14-design-judgment.html" class="nav-btn nav-btn-next">Phase 14: Design Judgment &rarr;</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-12-tutorbot.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">&larr; Phase 12: TutorBot &amp; Channels</a>
+<a href="phase-14-design-judgment.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 14: Design Judgment &rarr;</a>
+</div>
 
   <footer>
     Phase 13 of 14 · DeepTutor Learning Docs · Option 4 Beginner&rarr;Senior Plan

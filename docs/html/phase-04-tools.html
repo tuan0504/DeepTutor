@@ -10,23 +10,22 @@
 
 <aside>
   <div class="sidebar-header">
-    <div class="sidebar-logo">DeepTutor</div>
-    <div class="sidebar-subtitle">Learning Docs · Option 4</div>
+    <div class="logo"><div class="logo-icon">📚</div><div><h2>DeepTutor</h2><p>Learning Docs · Option 4</p></div></div>
   </div>
   <nav>
-    <div class="nav-section">Beginner</div>
+    <div class="nav-section"><p class="nav-section-label">Beginner</p></div>
     <a href="phase-01-overview.html" class="nav-item">01 · What Is DeepTutor?</a>
     <a href="phase-02-install.html" class="nav-item">02 · Install &amp; First Run</a>
     <a href="phase-03-chat-rag.html" class="nav-item">03 · Chat + RAG</a>
     <a href="phase-04-tools.html" class="nav-item active">04 · Tools Layer</a>
     <a href="phase-05-capabilities.html" class="nav-item">05 · Capabilities Layer</a>
-    <div class="nav-section">Intermediate</div>
+    <div class="nav-section"><p class="nav-section-label">Intermediate</p></div>
     <a href="phase-06-prompt-yaml.html" class="nav-item">06 · Prompt YAML</a>
     <a href="phase-07-kb-embeddings.html" class="nav-item">07 · Knowledge Base &amp; Embeddings</a>
     <a href="phase-08-book-engine.html" class="nav-item">08 · Book Engine</a>
     <a href="phase-09-memory-skills.html" class="nav-item">09 · Memory &amp; Skills</a>
     <a href="phase-10-websocket.html" class="nav-item">10 · WebSocket &amp; Sessions</a>
-    <div class="nav-section">Senior</div>
+    <div class="nav-section"><p class="nav-section-label">Senior</p></div>
     <a href="phase-11-multi-user.html" class="nav-item">11 · Multi-User &amp; Auth</a>
     <a href="phase-12-tutorbot.html" class="nav-item">12 · TutorBot &amp; Channels</a>
     <a href="phase-13-failure-modes.html" class="nav-item">13 · Failure Modes &amp; Debug</a>
@@ -37,9 +36,9 @@
 <main>
 
   <div class="hero">
-    <div class="hero-badge">Phase 04 · Beginner · ~3 hours</div>
-    <h1 class="hero-title">The Tools Layer</h1>
-    <p class="hero-subtitle">Understand what a tool is, how the LLM decides to call one, and how to write your own custom tool from scratch.</p>
+    <div class="hero-tag">Phase 04 · Beginner · ~3 hours</div>
+    <h1>The Tools Layer</h1>
+    <p>Understand what a tool is, how the LLM decides to call one, and how to write your own custom tool from scratch.</p>
   </div>
 
   <section id="what-is-a-tool">
@@ -62,7 +61,7 @@
       │
       ▼
   Result injected back into LLM prompt</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Tools are Layer 1.</strong> They do not coordinate with each other — that is the job of Capabilities (Layer 2, covered in Phase 05). This separation keeps each layer testable in isolation.
     </div>
   </section>
@@ -71,12 +70,12 @@
     <h2>2. The Two-Layer Architecture</h2>
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title">Layer 1 — Tools</div>
-        <div class="concept-desc">Single LLM-callable function. Thin wrapper around a service. Has one job. Returns one shape of data.</div>
+        <h4>Layer 1 — Tools</h4>
+        <p>Single LLM-callable function. Thin wrapper around a service. Has one job. Returns one shape of data.</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title">Layer 2 — Capabilities</div>
-        <div class="concept-desc">Multi-step pipeline. Orchestrates multiple tools to answer complex queries. Manages the agentic loop.</div>
+        <h4>Layer 2 — Capabilities</h4>
+        <p>Multi-step pipeline. Orchestrates multiple tools to answer complex queries. Manages the agentic loop.</p>
       </div>
     </div>
     <p>A capability may call several tools in sequence. A tool never calls another tool.</p>
@@ -118,7 +117,7 @@ class BaseTool(ABC):
     async def execute(self, context: UnifiedContext, **kwargs) -> Any:
         """Run the tool. kwargs come from the LLM's parsed arguments."""
         ...</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       Every built-in tool and every plugin tool subclasses <code>BaseTool</code> and implements exactly these two methods: <code>definition</code> and <code>execute()</code>.
     </div>
   </section>
@@ -146,7 +145,7 @@ class BaseTool(ABC):
     "required": ["query"]
   }
 }</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>The <code>description</code> field is the most important part.</strong> It is the natural-language contract that tells the LLM when to call this tool versus another. A poor description leads to wrong tool selection. A precise description leads to correct tool selection.
     </div>
   </section>
@@ -154,7 +153,7 @@ class BaseTool(ABC):
   <section id="builtin-tools">
     <h2>5. The 6 Built-In Tools</h2>
     <p>All built-in tools live in <code>deeptutor/tools/builtin/</code>.</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead>
         <tr>
           <th>Tool</th>
@@ -202,7 +201,7 @@ class BaseTool(ABC):
         </tr>
       </tbody>
     </table>
-
+</div>
     <h3>rag_tool — The Simplest Example</h3>
     <p><code>deeptutor/tools/rag_tool.py</code> is deliberately thin. Its <code>execute()</code> does exactly one thing: call <code>RAGService.search()</code> and return the result. No logic lives in the tool itself.</p>
     <div class="code-block"><pre># deeptutor/tools/rag_tool.py (simplified)
@@ -236,12 +235,11 @@ class RagTool(BaseTool):
     <h2>6. ToolRegistry: Discovery and Lookup</h2>
     <p>File: <code>deeptutor/runtime/registry/tool_registry.py</code></p>
     <p>The <code>ToolRegistry</code> does three things at startup and at call time:</p>
-    <div class="flowchart">
-      <div class="flow-node">Startup: discovers all tools<br><small>built-ins + plugin tools</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node">Instantiates each tool<br><small>injects required service dependencies</small></div>
-      <div class="flow-arrow">↓</div>
-      <div class="flow-node" style="background:var(--primary);color:#fff">At call time: get(name)<br><small>resolves alias → returns BaseTool instance</small></div>
+    <div class="code-block"><pre>Startup: discovers all toolsbuilt-ins + plugin tools</pre></div>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>Instantiates each tool<br><small>injects required service dependencies</small></p>
+      <p style="text-align:center;color:var(--text-muted)">↓</p>
+      <p>At call time: get(name)<br><small>resolves alias → returns BaseTool instance</small></p>
     </div>
     <div class="code-block"><pre># deeptutor/runtime/registry/tool_registry.py (simplified)
 class ToolRegistry:
@@ -265,7 +263,7 @@ class ToolRegistry:
     def all_definitions(self) -> list[ToolDefinition]:
         """Returns all tool schemas — passed to the LLM at each turn."""
         return [t.definition for t in self._tools.values()]</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       At each agentic loop turn, the capability calls <code>registry.all_definitions()</code> and passes the result to the LLM. The LLM replies with a tool name + arguments if it decides to call one.
     </div>
   </section>
@@ -273,7 +271,7 @@ class ToolRegistry:
   <section id="aliases">
     <h2>7. Tool Aliases</h2>
     <p>Aliases let you call the same tool by a shorter or more natural name. They are registered alongside tools at startup.</p>
-    <table>
+<div class="table-wrapper">    <table>
       <thead><tr><th>Alias</th><th>Resolves To</th></tr></thead>
       <tbody>
         <tr><td><code>"rag"</code></td><td><code>"rag_tool"</code></td></tr>
@@ -282,6 +280,7 @@ class ToolRegistry:
         <tr><td><code>"think"</code></td><td><code>"reason"</code></td></tr>
       </tbody>
     </table>
+</div>
     <div class="code-block"><pre>registry.register_alias("rag", "rag_tool")
 registry.register_alias("think", "reason")</pre></div>
     <p>When the LLM (or your code) requests <code>"rag"</code>, <code>registry.get("rag")</code> resolves it to <code>"rag_tool"</code> and returns the correct instance. Plugin tools can register their own aliases the same way.</p>
@@ -299,7 +298,7 @@ deeptutor/tools/builtin/web_search.py ← tool (thin)
         │  calls
         ▼
 deeptutor/services/search/service.py  ← SearchService (API calls, caching)</pre></div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Why the split?</strong> The service can be tested without the LLM framework. The tool can be swapped without touching the service. You can also call the service directly from a capability without going through the tool layer.
     </div>
   </section>
@@ -307,14 +306,7 @@ deeptutor/services/search/service.py  ← SearchService (API calls, caching)</pr
   <section id="custom-tool">
     <h2>9. How to Write a Custom Tool</h2>
     <p>Plugin tools are registered exactly the same way as built-ins. Follow these steps:</p>
-    <div class="file-list">
-      <div class="file-item"><span class="file-icon">①</span>Create a file in <code>deeptutor/tools/</code> or your plugin directory</div>
-      <div class="file-item"><span class="file-icon">②</span>Subclass <code>BaseTool</code> from <code>deeptutor/core/tool_protocol.py</code></div>
-      <div class="file-item"><span class="file-icon">③</span>Set <code>name</code> and <code>description</code> class attributes</div>
-      <div class="file-item"><span class="file-icon">④</span>Implement <code>definition</code> — write the <code>description</code> field carefully (the LLM reads it)</div>
-      <div class="file-item"><span class="file-icon">⑤</span>Implement <code>execute(context, **kwargs)</code> — keep logic in a service, tool stays thin</div>
-      <div class="file-item"><span class="file-icon">⑥</span>Register in the registry at startup; optionally register an alias</div>
-    </div>
+    <div class="file-list"><ul><li>Create a file in <code>deeptutor/tools/</code> or your plugin directory</li><li>Subclass <code>BaseTool</code> from <code>deeptutor/core/tool_protocol.py</code></li><li>Set <code>name</code> and <code>description</code> class attributes</li><li>Implement <code>definition</code> — write the <code>description</code> field carefully (the LLM reads it)</li><li>Implement <code>execute(context, **kwargs)</code> — keep logic in a service, tool stays thin</li><li>Register in the registry at startup; optionally register an alias</li></ul></div>
 
     <h3>Complete Example</h3>
     <div class="code-block"><pre># deeptutor/tools/echo_tool.py
@@ -352,45 +344,39 @@ class EchoTool(BaseTool):
 registry.register(EchoTool())
 registry.register_alias("echo", "echo_tool")  # optional</pre></div>
 
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Key rule:</strong> The <code>description</code> in <code>ToolDefinition</code> must tell the LLM precisely <em>when</em> to use the tool. Ask yourself: "if the LLM reads only this description, will it know when to call my tool versus <code>web_search</code>?"
     </div>
   </section>
 
   <section id="reading-order">
     <h2>10. Reading the Source: Where to Start</h2>
-    <div class="file-list">
-      <div class="file-item"><span class="file-icon">①</span><code>deeptutor/core/tool_protocol.py</code> — BaseTool, ToolDefinition, ToolParameter</div>
-      <div class="file-item"><span class="file-icon">②</span><code>deeptutor/tools/rag_tool.py</code> — simplest real tool (read the whole file, ~40 lines)</div>
-      <div class="file-item"><span class="file-icon">③</span><code>deeptutor/tools/reason.py</code> — second example, no external service</div>
-      <div class="file-item"><span class="file-icon">④</span><code>deeptutor/tools/builtin/</code> — skim the other four built-in tools</div>
-      <div class="file-item"><span class="file-icon">⑤</span><code>deeptutor/runtime/registry/tool_registry.py</code> — focus on get() and all_definitions()</div>
-    </div>
-    <div class="info-box">
+    <div class="file-list"><ul><li><code>deeptutor/core/tool_protocol.py</code> — BaseTool, ToolDefinition, ToolParameter</li><li><code>deeptutor/tools/rag_tool.py</code> — simplest real tool (read the whole file, ~40 lines)</li><li><code>deeptutor/tools/reason.py</code> — second example, no external service</li><li><code>deeptutor/tools/builtin/</code> — skim the other four built-in tools</li><li><code>deeptutor/runtime/registry/tool_registry.py</code> — focus on get() and all_definitions()</li></ul></div>
+    <div class="info-box purpose">
       Do not read the service files yet. Focus only on what each tool's <code>execute()</code> calls and what shape of data it returns.
     </div>
   </section>
 
   <section id="exercises">
     <h2>11. Exercises</h2>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 1 — Trace a tool call:</strong> Open <code>deeptutor/runtime/registry/tool_registry.py</code>. Find the <code>get()</code> method. Add a <code>print(f"[registry] resolving: {name!r} → {canonical!r}")</code>. Send a message that triggers RAG. Can you see the alias resolution in the logs?
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 2 — Print the schema:</strong> In the Python REPL, import <code>ToolRegistry</code>, build it, and call <code>registry.all_definitions()</code>. Print each definition's <code>name</code> and <code>description</code>. You are now seeing exactly what the LLM sees at each turn.
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 3 — Write your own tool:</strong> Create <code>deeptutor/tools/echo_tool.py</code>. Accept a <code>message</code> string. Return <code>{"echo": message, "length": len(message)}</code>. Register it. Verify it appears in <code>all_definitions()</code>.
     </div>
-    <div class="info-box">
+    <div class="info-box purpose">
       <strong>Exercise 4 — Test alias resolution:</strong> Register <code>registry.register_alias("echo", "echo_tool")</code>. Call <code>registry.get("echo")</code>. Confirm it returns your <code>EchoTool</code> instance, not a <code>ToolNotFoundError</code>.
     </div>
   </section>
 
-  <div class="page-nav">
-    <a href="phase-03-chat-rag.html" class="nav-btn nav-btn-prev">← Phase 03: Chat + RAG</a>
-    <a href="phase-05-capabilities.html" class="nav-btn nav-btn-next">Phase 05: Capabilities Layer →</a>
-  </div>
+  <div style="display:flex;justify-content:space-between;margin:48px 0;padding-top:32px;border-top:1px solid var(--border)">
+<a href="phase-03-chat-rag.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">← Phase 03: Chat + RAG</a>
+<a href="phase-05-capabilities.html" style="color:var(--primary-light);text-decoration:none;font-size:14px;font-weight:600">Phase 05: Capabilities Layer →</a>
+</div>
 
   <footer>
     Phase 04 of 14 · DeepTutor Learning Docs · Option 4 Beginner→Senior Plan

@@ -16,7 +16,7 @@
       <div>
         <h2>DeepTutor</h2>
         <p>Learning Docs</p>
-      </div>
+      </p>
     </div>
   </div>
 
@@ -72,12 +72,12 @@
 
     <div class="concept-grid">
       <div class="concept-card">
-        <div class="concept-title" style="font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px;font-family:'SF Mono',monospace;">ChatOrchestrator (Phases 03–11)</div>
-        <div class="concept-desc" style="font-size:12.5px;color:var(--text-muted);">Lives inside the HTTP/WebSocket server. One-shot per request: user sends → orchestrator routes → capability runs → stream closes. Has no persistent presence — it reacts to web clients. No concept of "is online" or "is watching a channel".</div>
+        <h4>ChatOrchestrator (Phases 03–11)</h4>
+        <p>Lives inside the HTTP/WebSocket server. One-shot per request: user sends → orchestrator routes → capability runs → stream closes. Has no persistent presence — it reacts to web clients. No concept of "is online" or "is watching a channel".</p>
       </div>
       <div class="concept-card">
-        <div class="concept-title" style="font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px;font-family:'SF Mono',monospace;">TutorBot</div>
-        <div class="concept-desc" style="font-size:12.5px;color:var(--text-muted);">A separate, long-running process — a <strong>nanobot</strong>. Connects to an external channel (Telegram, Discord, Slack, etc.) on startup and stays connected. Has its own session, memory, and scheduled tasks. Receives messages from users in the channel and responds in that channel. Is not a web endpoint — it is never called by an HTTP client.</div>
+        <h4>TutorBot</h4>
+        <p>A separate, long-running process — a <strong>nanobot</strong>. Connects to an external channel (Telegram, Discord, Slack, etc.) on startup and stays connected. Has its own session, memory, and scheduled tasks. Receives messages from users in the channel and responds in that channel. Is not a web endpoint — it is never called by an HTTP client.</p>
       </div>
     </div>
 
@@ -98,7 +98,7 @@
     <div class="info-box purpose">
       <div class="info-box-title">Key Point</div>
       <p>Both share the same LLM and embedding configuration, but TutorBot is an independent process. Crashing TutorBot does not affect the main server and vice versa.</p>
-    </div>
+    </p>
   </section>
 
   <!-- Section 2 -->
@@ -131,7 +131,7 @@
           <tr><td>8</td><td>Socket.IO</td><td><code>included in [tutorbot]</code></td><td>Raw Socket.IO for custom clients</td></tr>
         </tbody>
       </table>
-    </div>
+    </p>
   </section>
 
   <!-- Section 3 -->
@@ -165,7 +165,7 @@
     <div class="info-box when">
       <div class="info-box-title">Nanobot Pattern</div>
       <p>Each TutorBot is intentionally small: one channel, one personality, one set of tools. You run multiple bots for multiple channels rather than one mega-bot.</p>
-    </div>
+    </p>
   </section>
 
   <!-- Section 4 -->
@@ -180,7 +180,7 @@
     <div class="code-block"><pre>data/tutorbots/&lt;bot-name&gt;/
     SOUL.md      — personality and identity of the bot
     TOOLS.md     — which tools this bot is allowed to use
-    USER.md      — context about the user(s) in this channel</pre></div>
+    USER.md      — context about the user(s) in this channel</pre></p>
 
     <p>These are plain Markdown files, readable and editable by hand.</p>
 
@@ -191,7 +191,7 @@
 You are StudyHelper, a patient tutor specializing in calculus and linear algebra.
 You always explain with examples before formulas.
 Your tone is friendly and encouraging.
-You never give the final answer to a homework problem — always guide step by step.</pre></div>
+You never give the final answer to a homework problem — always guide step by step.</pre></p>
 
     <h3>TOOLS.md — declares which tools the bot may call</h3>
 
@@ -219,12 +219,12 @@ You never give the final answer to a homework problem — always guide step by s
     USER.md
     ── (read-only links to shared memory) ──
     SUMMARY.md    ← can read, written by main server memory skill
-    PROFILE.md    ← can read, written by main server memory skill</pre></div>
+    PROFILE.md    ← can read, written by main server memory skill</pre></p>
 
     <div class="info-box purpose">
       <div class="info-box-title">Shared Memory</div>
       <p>This lets a TutorBot inherit long-term user knowledge accumulated by the server without duplicating storage.</p>
-    </div>
+    </p>
   </section>
 
   <!-- Section 5 -->
@@ -242,7 +242,7 @@ You never give the final answer to a homework problem — always guide step by s
 
     <h3>TutorBot install</h3>
 
-    <div class="code-block"><pre>pip install -e ".[tutorbot]"</pre></div>
+    <div class="code-block"><pre>pip install -e ".[tutorbot]"</pre></p>
 
     <p>Adds everything in <code>requirements/tutorbot.txt</code>:</p>
 
@@ -262,7 +262,7 @@ You never give the final answer to a homework problem — always guide step by s
           <tr><td>Event bus</td><td>already included via tutorbot layer</td></tr>
         </tbody>
       </table>
-    </div>
+    </p>
 
     <div class="info-box warning">
       <div class="info-box-title">What is NOT in [tutorbot]</div>
@@ -280,7 +280,7 @@ You never give the final answer to a homework problem — always guide step by s
 
     <h3>Install for Matrix with E2EE</h3>
 
-    <div class="code-block"><pre>pip install -e ".[tutorbot,matrix-e2e]"</pre></div>
+    <div class="code-block"><pre>pip install -e ".[tutorbot,matrix-e2e]"</pre></p>
 
     <h3>Dependency layering at a glance</h3>
 
@@ -320,7 +320,7 @@ You never give the final answer to a homework problem — always guide step by s
     <p>Before v1.3.10, <code>[matrix]</code> pulled in <code>matrix-nio[e2e]</code>, which depends on <code>python-olm</code>, which requires <code>libolm</code> to compile. This build fails on:</p>
 
     <div class="info-box warning">
-      <div class="info-box-title">Affected Environments</div>
+      <div class="info-box-title">Affected Environments</p>
       <ul>
         <li>macOS with Python 3.14</li>
         <li>macOS with Apple Clang 21</li>
@@ -333,7 +333,7 @@ You never give the final answer to a homework problem — always guide step by s
 
     <div class="code-block"><pre>pip install -e ".[tutorbot,matrix]"
 # uses: requirements/matrix.txt
-# installs: matrix-nio  (plain, no E2EE)</pre></div>
+# installs: matrix-nio  (plain, no E2EE)</pre></p>
 
     <h3>Matrix with E2EE</h3>
 
@@ -364,7 +364,7 @@ pip install -e ".[tutorbot,matrix-e2e]"
 is not installed. Either:
   (a) disable E2EE:  set e2ee_enabled: false
   (b) install E2EE:  pip install -e ".[tutorbot,matrix-e2e]"
-                     (requires libolm — see docs/phase-12-tutorbot.md §6)</pre></div>
+                     (requires libolm — see docs/phase-12-tutorbot.md §6)</pre></p>
   </section>
 
   <!-- Section 7 -->
@@ -388,7 +388,7 @@ is not installed. Either:
     feishu.py
     dingtalk.py
     qq.py
-    socketio.py</pre></div>
+    socketio.py</pre></p>
 
     <h3>The interface (<code>deeptutor/tutorbot/channels/base.py</code>)</h3>
 
@@ -470,7 +470,7 @@ cron_tasks:
 
   - name: hourly_keepalive
     schedule: "0 * * * *"         # every hour
-    skill: heartbeat_check</pre></div>
+    skill: heartbeat_check</pre></p>
 
     <h3>How the cron runtime works</h3>
 
@@ -494,7 +494,7 @@ skill executes (e.g., generates summary, sends to channel)</pre></div>
     <div class="info-box when">
       <div class="info-box-title">Heartbeat</div>
       <p>The <code>deeptutor/tutorbot/heartbeat/</code> sub-module provides a simple keepalive that pings the channel adapter to detect dropped connections and reconnect automatically.</p>
-    </div>
+    </p>
   </section>
 
   <!-- Section 9 -->
@@ -509,7 +509,7 @@ skill executes (e.g., generates summary, sends to channel)</pre></div>
     <div class="code-block"><pre>requirements/tutorbot.txt
   ...
   mcp>=1.26.0
-  ...</pre></div>
+  ...</pre></p>
 
     <h3>What MCP enables</h3>
 
@@ -525,7 +525,7 @@ mcp_servers:
 
   - name: remote_api
     transport: sse
-    url: "http://localhost:8765/sse"</pre></div>
+    url: "http://localhost:8765/sse"</pre></p>
 
     <p>Once declared, the tools offered by the MCP server appear in <code>TOOLS.md</code> under an <code>mcp:</code> prefix:</p>
 
@@ -533,12 +533,12 @@ mcp_servers:
 
 - rag_search
 - mcp:my_db_tools/query_records
-- mcp:remote_api/lookup_student</pre></div>
+- mcp:remote_api/lookup_student</pre></p>
 
     <div class="info-box purpose">
       <div class="info-box-title">MCP Integration Location</div>
       <p>The MCP integration code lives in <code>deeptutor/tutorbot/providers/</code> alongside the LLM and embedding provider adapters.</p>
-    </div>
+    </p>
   </section>
 
   <!-- Section 10 -->
@@ -602,15 +602,15 @@ channel:
   token: "YOUR_TELEGRAM_BOT_TOKEN"
 workspace: data/tutorbots/study-helper
 llm:
-  inherit_from_server: true    # use main server's LLM config</pre></div>
+  inherit_from_server: true    # use main server's LLM config</pre></p>
 
     <p>3. Install TutorBot dependencies:</p>
 
-    <div class="code-block"><pre>pip install -e ".[tutorbot]"</pre></div>
+    <div class="code-block"><pre>pip install -e ".[tutorbot]"</pre></p>
 
     <p>4. Start the TutorBot process:</p>
 
-    <div class="code-block"><pre>python -m deeptutor.tutorbot.agent.runtime --config data/tutorbots/study-helper/config.yaml</pre></div>
+    <div class="code-block"><pre>python -m deeptutor.tutorbot.agent.runtime --config data/tutorbots/study-helper/config.yaml</pre></p>
 
     <p>5. Open Telegram, find your bot, and send <code>/start</code>. The bot should reply.</p>
 
@@ -620,7 +620,7 @@ llm:
 
     <div class="code-block"><pre>ls data/tutorbots/study-helper/
 # Expected output:
-# config.yaml   SOUL.md   TOOLS.md   USER.md</pre></div>
+# config.yaml   SOUL.md   TOOLS.md   USER.md</pre></p>
 
     <p>Read each file:</p>
     <ul style="padding-left:20px;color:var(--text-muted);font-size:14px;line-height:2;margin-bottom:16px;">
@@ -647,7 +647,7 @@ llm:
     schedule: "* * * * *"      # every minute (for testing only)
     skill: send_message
     kwargs:
-      text: "Reminder: time to study!"</pre></div>
+      text: "Reminder: time to study!"</pre></p>
 
     <p>2. Restart the TutorBot. After one minute, you should receive the reminder message in Telegram.</p>
     <p>3. Change the schedule to something sensible (e.g., <code>"0 18 * * *"</code> for 6 PM daily). Restart.</p>
@@ -657,14 +657,14 @@ llm:
   <!-- What's Next -->
   <section id="whats-next">
     <div class="section-header">
-      <div class="section-number">→</div>
+      <div class="section-number">→</p>
       <h2>What's Next</h2>
     </div>
 
     <div class="info-box when">
       <div class="info-box-title">Phase 13 Preview</div>
       <p><strong>Phase 13 — Production Deployment:</strong> reverse proxy configuration (Nginx/Caddy), Docker Compose layout, environment variable management, SSL/TLS, health checks, and rolling restarts for both the main server and TutorBot processes.</p>
-    </div>
+    </p>
   </section>
 
   <!-- Page nav -->
